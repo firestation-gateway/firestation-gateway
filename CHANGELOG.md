@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+  - Consumer(tetracontrol): Fix consumer crash after 250 callouts (CONum overflow).
 
 ## [1.0.0] - 2026-03-12
 
