@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
   - Consumer(tetracontrol): Fix consumer crash after 250 callouts (CONum overflow).
   - Consumer: Unhandled errors in an event handler no longer stop the consumer thread.
+  - Consumer(connect): Fix address of a previous event being sent with later events.
 
 ## [1.0.0] - 2026-03-12
 
