@@ -11,7 +11,9 @@ import firestation_gateway
 from . import config as gw_config
 from . import migrate
 from . import registry
-from .gateway import Gateway
+from .gateway import Runner
+from .status import Status
+from .status import default_path as default_status_path
 
 CONFIG_EXAMPLE_FILE = "config.example.yaml"
 
@@ -32,6 +34,12 @@ def setup_logging(level=logging.INFO):
     "--secrets",
     help="Specify the secrets file "
     "(default: secrets.yaml next to the configuration file)",
+    default=None,
+)
+@click.option(
+    "--status-file",
+    help="Specify the status file (default: status.json in the systemd "
+    "runtime directory or next to the configuration file)",
     default=None,
 )
 @click.option(
@@ -58,6 +66,7 @@ def setup_logging(level=logging.INFO):
 def main(  # pylint: disable=too-many-arguments,too-many-positional-arguments
     config,
     secrets,
+    status_file,
     generate_config,
     check_config,
     migrate_config,
@@ -123,17 +132,32 @@ def main(  # pylint: disable=too-many-arguments,too-many-positional-arguments
             config,
         )
 
-    gateway = Gateway(gw_cfg)
+    config_path = Path(config).absolute()
+    status = Status(
+        Path(status_file) if status_file else default_status_path(config_path)
+    )
+    logging.info("Status file: %s", status.path)
+    runner = Runner(
+        gw_cfg,
+        lambda: gw_config.load(config_path, secrets),
+        config_path,
+        status,
+    )
 
     def handle_signal(signum, _frame):
         logging.info("Received %s", signal.Signals(signum).name)
-        gateway.request_stop()
+        if signum == signal.SIGHUP:
+            runner.request_reload()
+        else:
+            runner.request_stop()
 
-    # systemd stops the service with SIGTERM, Ctrl+C sends SIGINT
+    # systemd stops the service with SIGTERM, Ctrl+C sends SIGINT,
+    # SIGHUP reloads the configuration (e.g. sent by the web front-end)
     signal.signal(signal.SIGTERM, handle_signal)
     signal.signal(signal.SIGINT, handle_signal)
+    signal.signal(signal.SIGHUP, handle_signal)
 
-    if not gateway.run():
+    if not runner.run():
         logging.error("Stopped because of errors")
         # non-zero exit code: systemd restarts the service
         sys.exit(1)

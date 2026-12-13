@@ -9,6 +9,7 @@ from firestation_gateway import connectapi
 from firestation_gateway.plugin import (
     ActionParams,
     Consumer,
+    DeliveryError,
     DigitString,
     Event,
     NumberText,
@@ -113,8 +114,8 @@ class Connect(Consumer):
                 send = temporary_errors(self.connectapi.send_operation)
                 self.retry(send, op)
             except RetryableError as e:
-                LOGGER.error(
-                    "%s: Operation not sent (gave up): %s", self.name, e
-                )
+                raise DeliveryError(
+                    f"Operation not sent (gave up): {e}"
+                ) from e
             except requests.RequestException as e:
-                LOGGER.error("%s: Operation not sent: %s", self.name, e)
+                raise DeliveryError(f"Operation not sent: {e}") from e
