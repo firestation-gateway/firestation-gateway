@@ -2,6 +2,7 @@ import copy
 from unittest import mock
 
 import pytest
+import yaml
 from pydantic import ValidationError
 
 from firestation_gateway.consumers import connect
@@ -112,6 +113,24 @@ def test_city_is_required_with_an_address(city):
     # the Connect API rejects an address without city (HTTP 400)
     address = {"street": "Teststr.", **city}
     assert _errors(keyword="F-RWM", address=address) == {"address.city"}
+
+
+@pytest.mark.parametrize("ric", ["1231234", "0012345", "1231234_23", "12a"])
+def test_ric_is_sent_unchanged(ric):
+    # free text in the Connect API, e.g. with a sub-address: 1231234_23
+    consumer = _create_consumer()
+    action = Connect.Action.model_validate({**ACTIONS["B_alarm"], "ric": ric})
+
+    consumer.handle_event(Event("B", "alarm"), action)
+
+    op = consumer.connectapi.send_operation.call_args.args[0]
+    assert op["Ric"] == ric
+
+
+def test_ric_without_quotes_is_rejected():
+    # YAML reads 1231234_23 as number 123123423
+    ric = yaml.safe_load("ric: 1231234_23")["ric"]
+    assert _errors(ric=ric, keyword="F-RWM") == {"ric"}
 
 
 def test_address_with_city_only():

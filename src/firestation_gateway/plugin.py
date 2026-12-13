@@ -52,10 +52,10 @@ def _reject_number(value: Any) -> Any:
     return value
 
 
-# Text that often looks like a number, e.g. a zip code. Numbers are
+# Text that often looks like a number, e.g. a zip code or RIC. Numbers are
 # rejected, because YAML silently changes values with leading zeros.
 NumberText = Annotated[str, BeforeValidator(_reject_number)]
-# Identifier consisting of digits only, e.g. ISSI or RIC.
+# Identifier consisting of digits only, e.g. ISSI or GSSI.
 # (pattern before validator, otherwise the pattern is missing in the
 # JSON schema)
 DigitString = Annotated[
