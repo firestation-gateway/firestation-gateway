@@ -4,6 +4,7 @@ import logging
 import threading
 import time
 
+from . import systemd
 from .config import GatewayConfig
 from .plugin import Consumer, Producer
 from .router import Router
@@ -84,6 +85,7 @@ class Gateway:
         service can be restarted. Returns False in this case.
         """
         self.start()
+        systemd.notify("READY=1")
         healthy = True
         try:
             while not self._stop_event.wait(LOOP_INTERVAL):
@@ -93,7 +95,10 @@ class Gateway:
                         LOGGER.error("Unhealthy: %s", problem)
                     healthy = False
                     break
+                # only a healthy gateway resets the systemd watchdog
+                systemd.notify("WATCHDOG=1")
         finally:
             LOGGER.info("Stopping...")
+            systemd.notify("STOPPING=1")
             self.stop()
         return healthy
