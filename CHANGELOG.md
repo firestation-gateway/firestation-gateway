@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.0] - not released yet
+
 ### Added
 
   - Consumer(connect): Add "properties" to send_operation.
@@ -91,5 +93,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
   - Initial release
 
+[2.0.0]: https://github.com/firestation-gateway/firestation-gateway/tree/2.0.0
 [1.0.1]: https://github.com/firestation-gateway/firestation-gateway/tree/1.0.1
 [1.0.0]: https://github.com/firestation-gateway/firestation-gateway/tree/1.0.0
