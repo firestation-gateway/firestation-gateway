@@ -28,12 +28,6 @@ operation = {
     "Status": "new",
     "AlarmEnabled": True,
     "Keyword": "F-RWM",
-    "Address": {
-        "Street": "Hauptstr.",
-        "HouseNumber": "112",
-        "ZipCode": "112112",
-        "City": "Musterstadt",
-    },
     "Source": "Pi Fwh Musterstadt",
     "Facts": "Meldereingang",
     "Ric": "0000000",
@@ -93,18 +87,21 @@ class Connect(Consumer):
         )
 
     def handle(self, event: Event, action: "Connect.Action") -> None:
-        # deep copy: the nested 'Address' dict is modified below
+        # deep copy: never modify the nested values of the template
         op = copy.deepcopy(operation)
         op["Start"] = datetime.datetime.now().isoformat()
         op["Ric"] = action.ric
         op["Keyword"] = action.keyword
         op["Facts"] = action.facts
         op["Source"] = action.source
-        if action.address:
-            op["Address"]["Street"] = action.address.street
-            op["Address"]["HouseNumber"] = action.address.housenumber
-            op["Address"]["ZipCode"] = action.address.zipcode
-            op["Address"]["City"] = action.address.city
+        # the API accepts operations without address, but not an empty one
+        if action.address and any(action.address.model_dump().values()):
+            op["Address"] = {
+                "Street": action.address.street,
+                "HouseNumber": action.address.housenumber,
+                "ZipCode": action.address.zipcode,
+                "City": action.address.city,
+            }
         if action.properties:
             op["Properties"] = action.properties
 

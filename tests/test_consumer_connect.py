@@ -1,4 +1,7 @@
+import copy
 from unittest import mock
+
+import pytest
 
 from firestation_gateway.consumers import connect
 from firestation_gateway.consumers.connect import Connect
@@ -40,12 +43,12 @@ def _create_consumer():
 
 
 def test_address_does_not_leak_into_template():
-    template_address = dict(connect.operation["Address"])
+    template = copy.deepcopy(connect.operation)
     consumer = _create_consumer()
 
     consumer.handle_event(Event("A", "alarm"), _action("A_alarm"))
 
-    assert connect.operation["Address"] == template_address
+    assert connect.operation == template
 
 
 def test_address_does_not_leak_into_next_event():
@@ -57,7 +60,23 @@ def test_address_does_not_leak_into_next_event():
     op_a = consumer.connectapi.send_operation.call_args_list[0].args[0]
     op_b = consumer.connectapi.send_operation.call_args_list[1].args[0]
     assert op_a["Address"]["City"] == "Teststadt"
-    assert op_b["Address"]["City"] != "Teststadt"
+    assert "Address" not in op_b
+
+
+@pytest.mark.parametrize(
+    "address", [None, {}, {"street": "", "city": ""}], ids=str
+)
+def test_no_address_is_sent_if_not_configured(address):
+    consumer = _create_consumer()
+    action = Connect.Action.model_validate(
+        {**ACTIONS["B_alarm"], "address": address}
+    )
+
+    consumer.handle_event(Event("B", "alarm"), action)
+
+    op = consumer.connectapi.send_operation.call_args.args[0]
+    assert "Address" not in op
+    assert op["Keyword"] == "F-BMA"
 
 
 def test_configured_url_is_used():
