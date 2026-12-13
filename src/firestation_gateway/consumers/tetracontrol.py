@@ -1,5 +1,5 @@
 import logging
-from typing import Any, Literal
+from typing import Literal
 import requests
 from pydantic import Field, SecretStr
 from firestation_gateway import tetracontrol
@@ -57,14 +57,7 @@ class Tetracontrol(Consumer):
             description="Sub groups, prepended to the text (callout only)",
         )
 
-    def __init__(
-        self,
-        name: str,
-        emitter: Any,
-        events_config: Any,
-        params: Any,
-    ) -> None:
-        super().__init__(name, emitter, events_config, params)
+    def setup(self) -> None:
         self.params: Tetracontrol.Params
         self.testmode = self.params.testmode
         if self.testmode:

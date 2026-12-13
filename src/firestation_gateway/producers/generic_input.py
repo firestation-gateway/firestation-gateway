@@ -1,7 +1,7 @@
 import time
 import logging
 from pathlib import Path
-from typing import Any, Literal
+from typing import Literal
 
 from periphery import GPIO
 from pydantic import Field
@@ -47,14 +47,7 @@ class GenericInput(Producer):
             "this time in ms (in addition to the debounce time)",
         )
 
-    def __init__(
-        self,
-        name: str,
-        emitter: Any,
-        events_config: Any,
-        params: Any,
-    ) -> None:
-        super().__init__(name, emitter, events_config, params)
+    def setup(self) -> None:
         self.params: GenericInput.Params
         line = self.params.line
         self.time_debounce = self.params.time_debounce
@@ -72,7 +65,7 @@ class GenericInput(Producer):
             )
         else:
             self.pin_in = None
-            LOGGER.warning("%s: Input is simulated (line -1)", name)
+            LOGGER.warning("%s: Input is simulated (line -1)", self.name)
 
         self.cnt_active = (self.time_debounce / 1000.0) / TIMER_PERIOD
         self.cnt_alarm = (
@@ -84,7 +77,7 @@ class GenericInput(Producer):
         self._sampling_interval = TIMER_PERIOD
         LOGGER.info(
             "%s: Input %s line %s, value %s",
-            name,
+            self.name,
             chip_path,
             line,
             self._read_input(),

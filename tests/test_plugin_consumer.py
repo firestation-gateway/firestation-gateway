@@ -1,13 +1,10 @@
 import time
 
-from pyee import EventEmitter
-
 from firestation_gateway.plugin import ActionParams, Consumer, Event
 
 
 class RecordingConsumer(Consumer):
-    def __init__(self, emitter, events_config):
-        super().__init__("Recorder", emitter, events_config, {})
+    def setup(self):
         self.handled = []
 
     def handle(self, event: Event, action: ActionParams):
@@ -23,12 +20,11 @@ def _wait_for(condition, timeout=2.0):
 
 
 def test_consumer_survives_exception_in_handler():
-    emitter = EventEmitter()
-    consumer = RecordingConsumer(emitter, ["X_fail", "X_ok"])
+    consumer = RecordingConsumer("Recorder")
     consumer.start()
 
-    emitter.emit("X_fail", Event("X", "fail"))
-    emitter.emit("X_ok", Event("X", "ok"))
+    consumer.submit(Event("X", "fail"))
+    consumer.submit(Event("X", "ok"))
     # wait until the second event is processed (or the thread died)
     _wait_for(lambda: consumer.handled)
     still_alive = consumer.is_alive()
@@ -42,20 +38,20 @@ def test_consumer_survives_exception_in_handler():
     assert not consumer.is_alive()
 
 
-def test_disabled_event_is_not_handled():
-    consumer = RecordingConsumer(
-        EventEmitter(), {"X_off": {"enabled": False}, "X_on": None}
-    )
+def test_disabled_action_is_not_handled():
+    consumer = RecordingConsumer("Recorder")
 
-    consumer.handle_event("X_off", Event("X", "off"))
-    consumer.handle_event("X_on", Event("X", "on"))
+    consumer.handle_event(Event("X", "off"), ActionParams(enabled=False))
+    consumer.handle_event(Event("X", "on"), ActionParams())
 
     assert consumer.handled == ["X_on"]
 
 
-def test_unconfigured_event_is_ignored():
-    consumer = RecordingConsumer(EventEmitter(), ["X_on"])
+def test_submit_validates_action():
+    consumer = RecordingConsumer("Recorder")
 
-    consumer.handle_event("Y_on", Event("Y", "on"))
+    consumer.submit(Event("X", "on"), {"enabled": False})
 
-    assert not consumer.handled
+    _, action = consumer.event_queue.get_nowait()
+    assert isinstance(action, ActionParams)
+    assert action.enabled is False

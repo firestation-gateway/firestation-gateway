@@ -5,12 +5,12 @@ import time
 from pathlib import Path
 
 import click
-from pyee import EventEmitter
 
 import firestation_gateway
 
 from . import config as gw_config
 from . import registry
+from .router import Router
 
 CONFIG_EXAMPLE_FILE = "config.example.yaml"
 
@@ -80,9 +80,20 @@ def main(config, generate_config, check_config, print_schema):
             logging.error("  %s", error)
         sys.exit(1)
 
-    emitter = EventEmitter()
-    consumers = [spec.create(emitter) for spec in gw_cfg.consumers]
-    producers = [spec.create(emitter) for spec in gw_cfg.producers]
+    if gw_cfg.version < gw_config.CONFIG_VERSION:
+        logging.warning(
+            "Configuration format v%d is deprecated, please convert '%s' "
+            "to version %d.",
+            gw_cfg.version,
+            config,
+            gw_config.CONFIG_VERSION,
+        )
+
+    consumers = [spec.create() for spec in gw_cfg.consumers]
+    router = Router(gw_cfg.routes, {c.name: c for c in consumers})
+    producers = [
+        spec.create(publish=router.publish) for spec in gw_cfg.producers
+    ]
 
     # Start Threads
     for p in producers:

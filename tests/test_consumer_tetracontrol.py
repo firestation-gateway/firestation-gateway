@@ -1,26 +1,16 @@
 import dataclasses
 from unittest import mock
 
-from pyee import EventEmitter
-
 from firestation_gateway.consumers.tetracontrol import Tetracontrol
+from firestation_gateway.plugin import Event
 from firestation_gateway.tetracontrol.model import SDSCalloutModel
 
-EVENTS = {
-    "RWM_alarm": {
-        "enabled": True,
-        "type": "callout",
-        "dest": "1234567",
-        "text": "F-RWM",
-    },
-}
+ACTION = Tetracontrol.Action(type="callout", dest="1234567", text="F-RWM")
 
 
 def _create_consumer():
     consumer = Tetracontrol(
         name="Tetracontrol",
-        emitter=EventEmitter(),
-        events_config=EVENTS,
         params={"testmode": True, "token": "XYZ", "url": "http://test"},
     )
     # leave testmode after construction to avoid the connection test,
@@ -37,7 +27,7 @@ def test_callout_conum_wraps_around():
     consumer = _create_consumer()
 
     for _ in range(600):
-        consumer.handle_event("RWM_alarm", {})
+        consumer.handle_event(Event("RWM", "alarm"), ACTION)
 
     conums = [
         c.args[0]["CONum"] for c in consumer.tetracontrol.sds.call_args_list
