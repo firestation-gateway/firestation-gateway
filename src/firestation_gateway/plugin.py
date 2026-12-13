@@ -16,11 +16,31 @@ import datetime
 import logging
 import queue
 import threading
-from typing import Annotated, Any, Callable, ClassVar, Optional, Union
+import time
+from typing import (
+    Annotated,
+    Any,
+    Callable,
+    ClassVar,
+    Optional,
+    TypeVar,
+    Union,
+)
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 
 LOGGER = logging.getLogger(__name__)
+
+# a producer calling heartbeat() is unhealthy without heartbeat for this
+# time in s
+HEARTBEAT_TIMEOUT = 10.0
+# a consumer is unhealthy when handling a single event takes longer than
+# this time in s (including retries)
+BUSY_TIMEOUT = 300.0
+# max. delay between two retries in s
+RETRY_DELAY_MAX = 60.0
+
+T = TypeVar("T")
 
 
 def _reject_number(value: Any) -> Any:
@@ -48,6 +68,32 @@ class PluginParams(BaseModel):
 
     # unknown keys are errors, so typos in the config do not go unnoticed
     model_config = ConfigDict(extra="forbid", coerce_numbers_to_str=True)
+
+
+class RetryParams(PluginParams):
+    """Parameters for consumers retrying after temporary errors.
+
+    The limits keep the total time of all retries below BUSY_TIMEOUT.
+    """
+
+    retries: int = Field(
+        default=3,
+        ge=0,
+        le=5,
+        description="Number of retries after a temporary error "
+        "(e.g. network error)",
+    )
+    retry_delay: float = Field(
+        default=2.0,
+        ge=0,
+        le=10,
+        description="Delay before the first retry in s, doubled for each "
+        "further retry",
+    )
+
+
+class RetryableError(Exception):
+    """Temporary error, the operation can be retried (see Consumer.retry)."""
 
 
 class ActionParams(BaseModel):
@@ -95,7 +141,8 @@ class Plugin(threading.Thread):
         name: str,
         params: Union[PluginParams, dict[str, Any], None] = None,
     ) -> None:
-        super().__init__(name=name)
+        # daemon: a hanging plugin must not prevent the process from exiting
+        super().__init__(name=name, daemon=True)
         if not isinstance(params, self.Params):
             params = self.Params.model_validate(params or {})
         self.params = params
@@ -107,6 +154,12 @@ class Plugin(threading.Thread):
     def stop(self) -> None:
         """Stop running thread."""
         self.running = False
+
+    def health(self) -> Optional[str]:
+        """Return a description of the problem or None if healthy."""
+        if not self.is_alive():
+            return "thread is not running"
+        return None
 
 
 class Producer(Plugin):
@@ -126,7 +179,24 @@ class Producer(Plugin):
     ) -> None:
         super().__init__(name, params)
         self.publish = publish or (lambda event: None)
+        self._last_heartbeat: Optional[float] = None
         self.setup()
+
+    def heartbeat(self) -> None:
+        """Signal that the producer is working.
+
+        Producers with a loop should call this in each iteration, so a
+        hanging producer (e.g. blocked by a GPIO access) is detected.
+        """
+        self._last_heartbeat = time.monotonic()
+
+    def health(self) -> Optional[str]:
+        problem = super().health()
+        if problem is None and self._last_heartbeat is not None:
+            age = time.monotonic() - self._last_heartbeat
+            if age > HEARTBEAT_TIMEOUT:
+                problem = f"no heartbeat for {age:.0f}s"
+        return problem
 
     def emit(self, event: str, **data: Any) -> Event:
         """Emit an event of this producer."""
@@ -160,7 +230,17 @@ class Consumer(Plugin):
     ) -> None:
         super().__init__(name, params)
         self.event_queue: queue.Queue = queue.Queue()
+        self._busy_since: Optional[float] = None
         self.setup()
+
+    def health(self) -> Optional[str]:
+        problem = super().health()
+        busy_since = self._busy_since
+        if problem is None and busy_since is not None:
+            age = time.monotonic() - busy_since
+            if age > BUSY_TIMEOUT:
+                problem = f"handling an event for {age:.0f}s"
+        return problem
 
     def submit(
         self,
@@ -174,11 +254,13 @@ class Consumer(Plugin):
 
     def run(self) -> None:
         """Main loop handling all events from queue."""
-        while self.running:
+        while True:
             event, action = self.event_queue.get()
             if event is None:
-                # stop request, see stop()
-                continue
+                # stop request, see stop(): all events queued before are
+                # handled already
+                break
+            self._busy_since = time.monotonic()
             try:
                 self.handle_event(event, action)
             except Exception:  # pylint: disable=broad-exception-caught
@@ -189,11 +271,13 @@ class Consumer(Plugin):
                     self.name,
                     event.name,
                 )
+            finally:
+                self._busy_since = None
 
     def stop(self) -> None:
-        """Stop running thread."""
+        """Stop the thread after all queued events are handled."""
         super().stop()
-        # send fake event to queue for release q.get()
+        # stop marker at the end of the queue, see run()
         self.event_queue.put((None, None))
 
     def handle_event(self, event: Event, action: ActionParams) -> None:
@@ -206,3 +290,30 @@ class Consumer(Plugin):
 
     def handle(self, event: Event, action: ActionParams) -> None:
         """Handle a single event. Override in subclasses."""
+
+    def retry(self, func: Callable[..., T], *args: Any, **kwargs: Any) -> T:
+        """Call func(*args, **kwargs), retry it if it raises RetryableError.
+
+        The number of retries and the delay are taken from the parameters
+        (see RetryParams). Raises the last RetryableError if all retries
+        failed.
+        """
+        retries = getattr(self.params, "retries", 0)
+        delay = getattr(self.params, "retry_delay", 0.0)
+        for attempt in range(retries + 1):
+            try:
+                return func(*args, **kwargs)
+            except RetryableError as e:
+                if attempt >= retries:
+                    raise
+                wait = min(delay * 2**attempt, RETRY_DELAY_MAX)
+                LOGGER.warning(
+                    "%s: %s - retry %d/%d in %.0fs",
+                    self.name,
+                    e,
+                    attempt + 1,
+                    retries,
+                    wait,
+                )
+                time.sleep(wait)
+        raise AssertionError("not reached")

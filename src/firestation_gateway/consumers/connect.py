@@ -12,8 +12,11 @@ from firestation_gateway.plugin import (
     DigitString,
     Event,
     NumberText,
-    PluginParams,
+    RetryableError,
+    RetryParams,
 )
+
+from .http import temporary_errors
 
 
 LOGGER = logging.getLogger(__name__)
@@ -49,7 +52,7 @@ class Address(BaseModel):
 class Connect(Consumer):
     type = "connect"
 
-    class Params(PluginParams):
+    class Params(RetryParams):
         token: SecretStr = Field(description="Connect API token")
         testmode: bool = Field(
             default=False, description="Only log, do not send any operation"
@@ -107,8 +110,11 @@ class Connect(Consumer):
         LOGGER.info(op)
         if not self.testmode:
             try:
-                self.connectapi.send_operation(op)
-            except requests.exceptions.ConnectionError as e:
-                LOGGER.error(e)
-            except requests.exceptions.HTTPError as e:
-                LOGGER.error(e)
+                send = temporary_errors(self.connectapi.send_operation)
+                self.retry(send, op)
+            except RetryableError as e:
+                LOGGER.error(
+                    "%s: Operation not sent (gave up): %s", self.name, e
+                )
+            except requests.RequestException as e:
+                LOGGER.error("%s: Operation not sent: %s", self.name, e)

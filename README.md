@@ -107,8 +107,11 @@ validated parameters are available as `self.params`:
 ```python
 from pydantic import Field
 
+import requests
+from firestation_gateway.consumers.http import temporary_errors
 from firestation_gateway.plugin import (
     ActionParams, Consumer, DigitString, Event, PluginParams, Producer,
+    RetryParams,
 )
 
 
@@ -124,6 +127,7 @@ class MyInput(Producer):
 
     def run(self):
         while self.running:
+            self.heartbeat()  # health check: detects a hanging loop
             ...
             self.emit("alarm")
 
@@ -131,12 +135,19 @@ class MyInput(Producer):
 class MyOutput(Consumer):
     type = "my-output"
 
-    class Params(PluginParams):
+    class Params(RetryParams):  # adds 'retries' and 'retry_delay'
         url: str = Field(description="Server URL")
 
     class Action(ActionParams):
         dest: DigitString = Field(description="Destination")
 
     def handle(self, event: Event, action: "MyOutput.Action") -> None:
-        ...
+        # retried on connection errors, timeouts and HTTP 429/5xx
+        self.retry(temporary_errors(requests.post), self.params.url)
 ```
+
+The gateway checks the health of all plugins every second: the thread
+must be running, a producer calling `heartbeat()` must call it at least
+every 10 s, and a consumer must not handle a single event longer than
+300 s. Otherwise the gateway stops with exit code 1 and systemd restarts
+it.
