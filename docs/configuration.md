@@ -313,7 +313,7 @@ Legt über die Connect-API von Feuersoftware einen neuen Einsatz an.
 | Parameter | Typ | Standard | Beschreibung |
 |---|---|---|---|
 | `enabled` | `true` / `false` | `true` | Aktion ist aktiv. Mit `false` wird nur diese Aktion übersprungen. |
-| `ric` | Ziffern als Text | – | RIC des Einsatzes (in Anführungszeichen). |
+| `ric` | Text | – | RIC des Einsatzes, z. B. `1234567` oder `1234567_12` (in Anführungszeichen). |
 | `keyword` | Text | **Pflicht** | Einsatzstichwort, z. B. `F-RWM`. |
 | `facts` | Text | – | Sachverhalt. |
 | `source` | Text | – | Quelle des Einsatzes. |

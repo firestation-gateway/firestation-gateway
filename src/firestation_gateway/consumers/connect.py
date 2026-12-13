@@ -19,7 +19,6 @@ from firestation_gateway.plugin import (
     ActionParams,
     Consumer,
     DeliveryError,
-    DigitString,
     Event,
     NumberText,
     RetryableError,
@@ -82,7 +81,8 @@ class Connect(Consumer):
         )
 
     class Action(ActionParams):
-        ric: Optional[DigitString] = Field(default=None, description="RIC")
+        # free text in the API, e.g. with a sub-address: 1231234_23
+        ric: Optional[NumberText] = Field(default=None, description="RIC")
         # required by the API, the alarm would be lost without it
         keyword: Annotated[
             str, StringConstraints(strip_whitespace=True, min_length=1)
