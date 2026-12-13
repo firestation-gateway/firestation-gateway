@@ -9,8 +9,7 @@ from pyee import EventEmitter
 
 import firestation_gateway
 
-from .consumers import get_consumer
-from .producers import get_producer
+from . import registry
 
 CONFIG_EXAMPLE_FILE = "config.example.yaml"
 
@@ -30,7 +29,7 @@ def setup_logging(level=logging.INFO):
 def consumer_setup(config, emitter):
     consumers = []
     for consumer_cfg in config["consumers"]:
-        cls = get_consumer(consumer_cfg["type"])
+        cls = registry.consumers.get(consumer_cfg["type"])
         if not cls:
             logging.warning("Consumer '%s' not exists.", consumer_cfg["type"])
             continue
@@ -48,7 +47,7 @@ def consumer_setup(config, emitter):
 def producer_setup(config, emitter):
     producers = []
     for producer_cfg in config["producers"]:
-        cls = get_producer(producer_cfg["type"])
+        cls = registry.producers.get(producer_cfg["type"])
         if not cls:
             logging.warning("Producer '%s' not exists.", producer_cfg["type"])
             continue

@@ -17,3 +17,22 @@ Cosumer:
   - **tetracontrol** Send SDS over Tetracontrol Server.
   - **connect** Feuersoftware API for create new operation.
 
+
+
+## Plugins
+
+Additional producer and consumer types can be provided by other Python
+packages. A plugin derives from `firestation_gateway.plugin.Producer` or
+`firestation_gateway.plugin.Consumer` and is registered via an entry point
+in the plugin's `pyproject.toml`. The entry point name is the type name
+used in the configuration:
+
+```toml
+[project.entry-points."firestation_gateway.producers"]
+my-input = "my_package.my_module:MyInput"
+
+[project.entry-points."firestation_gateway.consumers"]
+my-output = "my_package.my_module:MyOutput"
+```
+
+Built-in types cannot be replaced by a plugin.
