@@ -68,12 +68,32 @@ class Gateway:
         """Request run() to stop. Can be called from any thread."""
         self._stop_event.set()
 
-    def run(self) -> None:
-        """Start the plugins and run until request_stop() is called."""
+    def check_health(self) -> list[str]:
+        """Return the problems of all plugins (empty if all are healthy)."""
+        problems = []
+        for plugin in [*self.producers, *self.consumers]:
+            problem = plugin.health()
+            if problem is not None:
+                problems.append(f"{plugin.name}: {problem}")
+        return problems
+
+    def run(self) -> bool:
+        """Start the plugins and run until request_stop() is called.
+
+        Stops early if a plugin is unhealthy (e.g. its thread died), so the
+        service can be restarted. Returns False in this case.
+        """
         self.start()
+        healthy = True
         try:
             while not self._stop_event.wait(LOOP_INTERVAL):
-                pass
+                problems = self.check_health()
+                if problems:
+                    for problem in problems:
+                        LOGGER.error("Unhealthy: %s", problem)
+                    healthy = False
+                    break
         finally:
             LOGGER.info("Stopping...")
             self.stop()
+        return healthy

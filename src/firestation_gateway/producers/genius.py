@@ -97,6 +97,7 @@ class Genius(Producer):
     def run(self) -> None:
         while self.running:
             t_start = time.time()
+            self.heartbeat()
 
             if self._read_input():
                 self._btn_counter += 1

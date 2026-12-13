@@ -133,7 +133,10 @@ def main(  # pylint: disable=too-many-arguments,too-many-positional-arguments
     signal.signal(signal.SIGTERM, handle_signal)
     signal.signal(signal.SIGINT, handle_signal)
 
-    gateway.run()
+    if not gateway.run():
+        logging.error("Stopped because of errors")
+        # non-zero exit code: systemd restarts the service
+        sys.exit(1)
     logging.info("Stopped")
 
 

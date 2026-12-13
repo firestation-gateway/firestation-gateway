@@ -16,11 +16,19 @@ import datetime
 import logging
 import queue
 import threading
+import time
 from typing import Annotated, Any, Callable, ClassVar, Optional, Union
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 
 LOGGER = logging.getLogger(__name__)
+
+# a producer calling heartbeat() is unhealthy without heartbeat for this
+# time in s
+HEARTBEAT_TIMEOUT = 10.0
+# a consumer is unhealthy when handling a single event takes longer than
+# this time in s (including retries)
+BUSY_TIMEOUT = 300.0
 
 
 def _reject_number(value: Any) -> Any:
@@ -109,6 +117,12 @@ class Plugin(threading.Thread):
         """Stop running thread."""
         self.running = False
 
+    def health(self) -> Optional[str]:
+        """Return a description of the problem or None if healthy."""
+        if not self.is_alive():
+            return "thread is not running"
+        return None
+
 
 class Producer(Plugin):
     """Base class for producers.
@@ -127,7 +141,24 @@ class Producer(Plugin):
     ) -> None:
         super().__init__(name, params)
         self.publish = publish or (lambda event: None)
+        self._last_heartbeat: Optional[float] = None
         self.setup()
+
+    def heartbeat(self) -> None:
+        """Signal that the producer is working.
+
+        Producers with a loop should call this in each iteration, so a
+        hanging producer (e.g. blocked by a GPIO access) is detected.
+        """
+        self._last_heartbeat = time.monotonic()
+
+    def health(self) -> Optional[str]:
+        problem = super().health()
+        if problem is None and self._last_heartbeat is not None:
+            age = time.monotonic() - self._last_heartbeat
+            if age > HEARTBEAT_TIMEOUT:
+                problem = f"no heartbeat for {age:.0f}s"
+        return problem
 
     def emit(self, event: str, **data: Any) -> Event:
         """Emit an event of this producer."""
@@ -161,7 +192,17 @@ class Consumer(Plugin):
     ) -> None:
         super().__init__(name, params)
         self.event_queue: queue.Queue = queue.Queue()
+        self._busy_since: Optional[float] = None
         self.setup()
+
+    def health(self) -> Optional[str]:
+        problem = super().health()
+        busy_since = self._busy_since
+        if problem is None and busy_since is not None:
+            age = time.monotonic() - busy_since
+            if age > BUSY_TIMEOUT:
+                problem = f"handling an event for {age:.0f}s"
+        return problem
 
     def submit(
         self,
@@ -181,6 +222,7 @@ class Consumer(Plugin):
                 # stop request, see stop(): all events queued before are
                 # handled already
                 break
+            self._busy_since = time.monotonic()
             try:
                 self.handle_event(event, action)
             except Exception:  # pylint: disable=broad-exception-caught
@@ -191,6 +233,8 @@ class Consumer(Plugin):
                     self.name,
                     event.name,
                 )
+            finally:
+                self._busy_since = None
 
     def stop(self) -> None:
         """Stop the thread after all queued events are handled."""
