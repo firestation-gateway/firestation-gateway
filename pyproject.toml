@@ -23,7 +23,6 @@ license-files = ["LICEN[CS]E*"]
 #
 dependencies = [
   'requests',
-  'pyee',
   'pyyaml',
   'python-periphery',
   'click',

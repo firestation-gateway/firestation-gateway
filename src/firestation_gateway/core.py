@@ -1,22 +1,19 @@
+import json
 import logging
 import sys
 import time
 from pathlib import Path
 
 import click
-import yaml
-from pyee import EventEmitter
 
 import firestation_gateway
 
+from . import config as gw_config
+from . import migrate
 from . import registry
+from .router import Router
 
 CONFIG_EXAMPLE_FILE = "config.example.yaml"
-
-
-def load_config(path):
-    with open(path, "r", encoding="utf-8") as f:
-        return yaml.safe_load(f)
 
 
 def setup_logging(level=logging.INFO):
@@ -26,52 +23,46 @@ def setup_logging(level=logging.INFO):
     )
 
 
-def consumer_setup(config, emitter):
-    consumers = []
-    for consumer_cfg in config["consumers"]:
-        cls = registry.consumers.get(consumer_cfg["type"])
-        if not cls:
-            logging.warning("Consumer '%s' not exists.", consumer_cfg["type"])
-            continue
-
-        consumer = cls(
-            name=consumer_cfg["name"],
-            emitter=emitter,
-            events_config=consumer_cfg["events"],
-            params=consumer_cfg["params"],
-        )
-        consumers.append(consumer)
-    return consumers
-
-
-def producer_setup(config, emitter):
-    producers = []
-    for producer_cfg in config["producers"]:
-        cls = registry.producers.get(producer_cfg["type"])
-        if not cls:
-            logging.warning("Producer '%s' not exists.", producer_cfg["type"])
-            continue
-        producer = cls(
-            name=producer_cfg["name"],
-            emitter=emitter,
-            events_config=producer_cfg["events"],
-            params=producer_cfg["params"],
-        )
-        producers.append(producer)
-    return producers
-
-
 @click.command()
 # @click.option("--start", help="Start Firestation-Gateway", is_flag=True)
 @click.option(
     "--config", help="Specify a configuration file", default="config.yaml"
 )
 @click.option(
+    "--secrets",
+    help="Specify the secrets file "
+    "(default: secrets.yaml next to the configuration file)",
+    default=None,
+)
+@click.option(
     "--generate-config",
     help="Output a example configuration file",
     is_flag=True,
 )
-def main(config, generate_config):
+@click.option(
+    "--check-config",
+    help="Validate the configuration file and exit",
+    is_flag=True,
+)
+@click.option(
+    "--migrate-config",
+    help="Convert the configuration file to the current version and exit",
+    is_flag=True,
+)
+@click.option(
+    "--schema",
+    "print_schema",
+    help="Output the JSON schema of all plugin types",
+    is_flag=True,
+)
+def main(  # pylint: disable=too-many-arguments,too-many-positional-arguments
+    config,
+    secrets,
+    generate_config,
+    check_config,
+    migrate_config,
+    print_schema,
+):
     if generate_config:
         # Output config example and exits
         script_path = Path(__file__)
@@ -81,21 +72,62 @@ def main(config, generate_config):
             print(f.read())
         sys.exit(0)
 
-    setup_logging()
-    if Path(config).is_file():
-        config_dict = load_config(config)
-    else:
-        logging.error("config file: '%s' not exists!", config)
-        sys.exit(1)
+    if print_schema:
+        click.echo(json.dumps(registry.schema(), indent=2))
+        sys.exit(0)
 
+    if migrate_config:
+        try:
+            messages = migrate.migrate(config, secrets)
+        except gw_config.ConfigError as e:
+            click.echo(f"{config}: invalid, fix the errors first:", err=True)
+            for error in e.errors:
+                click.echo(f"  {error}", err=True)
+            sys.exit(1)
+        for message in messages:
+            click.echo(message)
+        sys.exit(0)
+
+    if check_config:
+        try:
+            gw_cfg = gw_config.load(config, secrets)
+        except gw_config.ConfigError as e:
+            for error in e.errors:
+                click.echo(error, err=True)
+            sys.exit(1)
+        for warning in gw_cfg.warnings:
+            click.echo(f"Warning: {warning}", err=True)
+        click.echo(f"{config}: OK")
+        sys.exit(0)
+
+    setup_logging()
     logging.info(
         "Start Firestation-Gateway v%s", firestation_gateway.__version__
     )
     logging.debug("Use config: %s", config)
-    emitter = EventEmitter()
+    try:
+        gw_cfg = gw_config.load(config, secrets)
+    except gw_config.ConfigError as e:
+        logging.error("Invalid configuration '%s':", config)
+        for error in e.errors:
+            logging.error("  %s", error)
+        sys.exit(1)
+    for warning in gw_cfg.warnings:
+        logging.warning(warning)
 
-    consumers = consumer_setup(config_dict, emitter)
-    producers = producer_setup(config_dict, emitter)
+    if gw_cfg.version < gw_config.CONFIG_VERSION:
+        logging.warning(
+            "Configuration format v%d is deprecated, convert it with: "
+            "firestation-gw --migrate-config --config %s",
+            gw_cfg.version,
+            config,
+        )
+
+    consumers = [spec.create() for spec in gw_cfg.consumers]
+    router = Router(gw_cfg.routes, {c.name: c for c in consumers})
+    producers = [
+        spec.create(publish=router.publish) for spec in gw_cfg.producers
+    ]
 
     # Start Threads
     for p in producers:

@@ -4,7 +4,8 @@ The Firestation Gateway application is used to detect events and respond to them
 
 The architecture is based on the producer and consumer model.
 
-Each consumer can respond to one or more events. For example, when a smoke detector system is active (**generic-input**), an alarm can be sent via the Tetracontrol server (**tetracontrol**), or an output (**generic-output**) can be switched that is connected to another alarm input for a different system.
+Producers detect events, consumers execute actions. Routes connect an
+event of a producer with any number of actions. For example, when a smoke detector system is active (**generic-input**), an alarm can be sent via the Tetracontrol server (**tetracontrol**), and an output (**generic-output**) can be switched that is connected to another alarm input for a different system.
 
 
 Producer types:
@@ -18,6 +19,66 @@ Cosumer:
   - **connect** Feuersoftware API for create new operation.
 
 
+
+## Configuration
+
+Output an example configuration:
+
+```sh
+firestation-gw --generate-config > config.yaml
+```
+
+A configuration consists of the producers, the consumers and the routes:
+
+```yaml
+version: 2
+producers:
+  - name: RWM
+    type: genius
+    params: {line: 22}
+consumers:
+  - name: Tetracontrol
+    type: tetracontrol
+    params:
+      url: "http://tetracontrol.local"
+      token: !secret tetracontrol_token
+routes:
+  - producer: RWM
+    event: alarm
+    actions:
+      - consumer: Tetracontrol
+        params: {type: callout, dest: "1234567", text: "F-RWM"}
+```
+
+IDs like ISSI/GSSI, RIC and zip codes must be quoted, otherwise YAML reads
+them as numbers and drops leading zeros.
+
+Secrets like tokens are stored in `secrets.yaml` next to the configuration
+(or a file given with `--secrets`) and referenced with `!secret <name>`.
+The file should only be readable by the user of the gateway
+(`chmod 600 secrets.yaml`):
+
+```yaml
+tetracontrol_token: "..."
+```
+
+Validate a configuration without starting the gateway. All errors are
+reported with their location:
+
+```sh
+firestation-gw --check-config --config config.yaml
+```
+
+The JSON schema of all plugin types (events, parameters, descriptions)
+can be printed with `firestation-gw --schema`.
+
+A configuration of version 1 (actions in the `events` section of each
+consumer) is still loaded, but should be converted. This creates a backup
+of the original file and moves the tokens to the secrets file:
+
+```sh
+firestation-gw --migrate-config --config config.yaml
+```
 
 ## Plugins
 
@@ -36,3 +97,46 @@ my-output = "my_package.my_module:MyOutput"
 ```
 
 Built-in types cannot be replaced by a plugin.
+
+Parameters are described with pydantic models. `Params` holds the
+parameters of a plugin instance (`params` in the configuration),
+`Action` the parameters of an action of a consumer (`params` of an action
+in a route). Plugins do not override `__init__()`, but `setup()`; the
+validated parameters are available as `self.params`:
+
+```python
+from pydantic import Field
+
+from firestation_gateway.plugin import (
+    ActionParams, Consumer, DigitString, Event, PluginParams, Producer,
+)
+
+
+class MyInput(Producer):
+    type = "my-input"
+    events = ("alarm", "idle")
+
+    class Params(PluginParams):
+        line: int = Field(ge=0, description="GPIO line number")
+
+    def setup(self):
+        self.pin = open_gpio(self.params.line)
+
+    def run(self):
+        while self.running:
+            ...
+            self.emit("alarm")
+
+
+class MyOutput(Consumer):
+    type = "my-output"
+
+    class Params(PluginParams):
+        url: str = Field(description="Server URL")
+
+    class Action(ActionParams):
+        dest: DigitString = Field(description="Destination")
+
+    def handle(self, event: Event, action: "MyOutput.Action") -> None:
+        ...
+```

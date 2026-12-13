@@ -40,10 +40,10 @@ operation = {
 class Address(BaseModel):
     model_config = ConfigDict(extra="forbid", coerce_numbers_to_str=True)
 
-    street: str = ""
-    housenumber: str = ""
-    zipcode: NumberText = ""
-    city: str = ""
+    street: str = Field(default="", description="Street")
+    housenumber: str = Field(default="", description="House number")
+    zipcode: NumberText = Field(default="", description="Zip code")
+    city: str = Field(default="", description="City")
 
 
 class Connect(Consumer):
@@ -77,14 +77,7 @@ class Connect(Consumer):
             "[{Key: Achtung, Value: Text}]",
         )
 
-    def __init__(
-        self,
-        name: str,
-        emitter: Any,
-        events_config: Any,
-        params: Any,
-    ) -> None:
-        super().__init__(name, emitter, events_config, params)
+    def setup(self) -> None:
         self.params: Connect.Params
         self.testmode = self.params.testmode
         if self.testmode:

@@ -1,7 +1,6 @@
 import time
 import logging
 from pathlib import Path
-from typing import Any
 
 from periphery import GPIO
 from pydantic import Field
@@ -35,14 +34,7 @@ class Genius(Producer):
             default="/dev/gpiochip0", description="GPIO chip device"
         )
 
-    def __init__(
-        self,
-        name: str,
-        emitter: Any,
-        events_config: Any,
-        params: Any,
-    ) -> None:
-        super().__init__(name, emitter, events_config, params)
+    def setup(self) -> None:
         self.params: Genius.Params
         line = self.params.line
 
@@ -50,11 +42,11 @@ class Genius(Producer):
             self.pin_in = GPIO(self.params.path, line, "in", inverted=True)
         else:
             self.pin_in = None
-            LOGGER.warning("%s: Input is simulated (line -1)", name)
+            LOGGER.warning("%s: Input is simulated (line -1)", self.name)
         self._state = GeniusState.IDLE
         self._btn_counter = 0
         self._sampling_interval = TIMER_PERIOD
-        LOGGER.info("%s: Genius line %s", name, line)
+        LOGGER.info("%s: Genius line %s", self.name, line)
 
     def _read_input(self):
         if self.pin_in is not None:

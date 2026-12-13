@@ -14,7 +14,7 @@ The entry point name is the type name used in the configuration.
 
 import logging
 from importlib.metadata import entry_points
-from typing import Optional
+from typing import Any, Optional
 
 from .consumers import Connect, GenericOutput, GenericPrintout, Tetracontrol
 from .plugin import Consumer, Plugin, Producer
@@ -92,3 +92,29 @@ consumers = Registry(
     Consumer,
     [Tetracontrol, Connect, GenericPrintout, GenericOutput],
 )
+
+
+def schema() -> dict[str, Any]:
+    """Describe all plugin types, e.g. to generate forms in a front-end.
+
+    Returns the declared events of each producer and the JSON schema of
+    the parameters ("params") and consumer actions ("action").
+    """
+    return {
+        "producers": {
+            name: {
+                "events": list(cls.events),
+                "params": cls.Params.model_json_schema(),
+            }
+            for name, cls in sorted(producers.plugins.items())
+            if issubclass(cls, Producer)
+        },
+        "consumers": {
+            name: {
+                "params": cls.Params.model_json_schema(),
+                "action": cls.Action.model_json_schema(),
+            }
+            for name, cls in sorted(consumers.plugins.items())
+            if issubclass(cls, Consumer)
+        },
+    }

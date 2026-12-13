@@ -1,3 +1,10 @@
+# Firestation Gateway configuration
+#
+# Validate this file with: firestation-gw --check-config --config <file>
+# Parameters of all types: firestation-gw --schema
+version: 2
+
+# Producers detect events, e.g. an active input.
 producers:
   - name: Input1
     type: generic-input
@@ -15,29 +22,18 @@ producers:
       active_low: true
       # GPIO debounce time (default: 500; unit ms)
       time_debounce: 500
-      # Send alarm event when the input is active for longer than this time 
+      # Events: "alarm" when the input is active for longer than this time,
+      # "idle" when the input becomes inactive afterwards.
       time_alarm: 5000
 
-    events:
-      # This module sends the "alarm" event when the input is active for longer 
-      # than the 'time_alarm' value and "idle" event when the input becomes inactive afterwards.
-      alarm: ~
-      idle: ~
-
+  # This type is like the type generic-input with additional detection of
+  # the self-test (short press). Events: "alarm", "selftest", "idle".
   - name: RWM
     type: genius
-    # This type is like the type Input with additional detection of the
-    # self-test. If this is not required, the type generic-input can also be used.
     params:
       line: -1
-    events:
-      idle: ~
-      selftest: ~
-      alarm: ~
 
-# Event names consist of the producer name and the producer's event.
-# Example: producer type 'generic-input', name: "Input_BMA"
-#           event => Input_BMA_alarm
+# Consumers execute actions, e.g. send an SDS.
 consumers:
   - name: Tetracontrol
     type: tetracontrol
@@ -45,22 +41,6 @@ consumers:
       testmode: true
       token: "XYZ"
       url: "http://"
-    events:
-      RWM_alarm:
-        enabled: true
-        type: callout
-        dest: "0000000"
-        text: "F-RWM Fwh Musterstadt*Hauptstr. 112"
-      RWM_selftest:
-        enabled: true
-        type: callout
-        dest: "0000000"
-        text: "Funktionsüberprüfung RWM Fwh Musterstadt"
-      RWM_idle:
-        enabled: true
-        type: normal
-        dest: "0000000"
-        text: "Ruhe RWM Fwh Musterstadt"
 
   - name: Connect
     type: connect
@@ -68,15 +48,48 @@ consumers:
       token: "ABC"
       testmode: true
       url: "https://connectapi.feuersoftware.com"
-    events:
-      RWM_alarm:
-        enabled: true
-        ric: "0000000"
-        keyword: "F-RWM"
-        facts: "Meldereingang"
-        source: "Pi Fwh Musterstadt"
-        address:
-          street: "Hauptstr."
-          housenumber: "112"
-          zipcode: "112112"
-          city: "Musterstadt"
+
+# Routes connect an event of a producer with actions of consumers.
+# An event can trigger any number of actions.
+#
+# IDs like ISSI/GSSI ('dest'), RIC and zip codes must be quoted, otherwise
+# YAML reads them as numbers and drops leading zeros ("0123" vs. 0123 = 83).
+routes:
+  - producer: RWM
+    event: alarm
+    description: "Alarm RWM"
+    actions:
+      - consumer: Tetracontrol
+        params:
+          type: callout
+          dest: "0000000"
+          text: "F-RWM Fwh Musterstadt*Hauptstr. 112"
+      - consumer: Connect
+        params:
+          ric: "0000000"
+          keyword: "F-RWM"
+          facts: "Meldereingang"
+          source: "Pi Fwh Musterstadt"
+          address:
+            street: "Hauptstr."
+            housenumber: "112"
+            zipcode: "112112"
+            city: "Musterstadt"
+
+  - producer: RWM
+    event: selftest
+    actions:
+      - consumer: Tetracontrol
+        params:
+          type: callout
+          dest: "0000000"
+          text: "Funktionsüberprüfung RWM Fwh Musterstadt"
+
+  - producer: RWM
+    event: idle
+    actions:
+      - consumer: Tetracontrol
+        params:
+          type: normal
+          dest: "0000000"
+          text: "Ruhe RWM Fwh Musterstadt"

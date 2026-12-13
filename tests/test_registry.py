@@ -1,11 +1,4 @@
-from pathlib import Path
-
-import pytest
-import yaml
-from pyee import EventEmitter
-
-import firestation_gateway
-from firestation_gateway import core, registry
+from firestation_gateway import registry
 from firestation_gateway.plugin import Consumer, Producer
 
 
@@ -76,16 +69,14 @@ def test_plugin_cannot_replace_builtin(monkeypatch):
     assert reg.get("genius") is registry.producers.get("genius")
 
 
-@pytest.fixture
-def example_config():
-    path = Path(firestation_gateway.__file__).parent / core.CONFIG_EXAMPLE_FILE
-    return yaml.safe_load(path.read_text(encoding="utf-8"))
+def test_schema():
+    schema = registry.schema()
 
+    genius = schema["producers"]["genius"]
+    assert set(genius["events"]) == {"alarm", "selftest", "idle"}
+    assert "line" in genius["params"]["required"]
 
-def test_example_config_builds(example_config):
-    emitter = EventEmitter()
-    consumers = core.consumer_setup(example_config, emitter)
-    producers = core.producer_setup(example_config, emitter)
-
-    assert [c.name for c in consumers] == ["Tetracontrol", "Connect"]
-    assert [p.name for p in producers] == ["Input1", "RWM"]
+    tetracontrol = schema["consumers"]["tetracontrol"]
+    assert "token" in tetracontrol["params"]["properties"]
+    assert "dest" in tetracontrol["action"]["required"]
+    assert "enabled" in tetracontrol["action"]["properties"]

@@ -1,11 +1,10 @@
 from unittest import mock
 
-from pyee import EventEmitter
-
 from firestation_gateway.consumers import connect
 from firestation_gateway.consumers.connect import Connect
+from firestation_gateway.plugin import Event
 
-EVENTS = {
+ACTIONS = {
     "A_alarm": {
         "ric": "1111111",
         "keyword": "F-RWM",
@@ -27,11 +26,13 @@ EVENTS = {
 }
 
 
+def _action(name):
+    return Connect.Action.model_validate(ACTIONS[name])
+
+
 def _create_consumer():
     consumer = Connect(
         name="Connect",
-        emitter=EventEmitter(),
-        events_config=EVENTS,
         params={"testmode": False, "token": "ABC"},
     )
     consumer.connectapi = mock.Mock()
@@ -42,7 +43,7 @@ def test_address_does_not_leak_into_template():
     template_address = dict(connect.operation["Address"])
     consumer = _create_consumer()
 
-    consumer.handle_event("A_alarm", {})
+    consumer.handle_event(Event("A", "alarm"), _action("A_alarm"))
 
     assert connect.operation["Address"] == template_address
 
@@ -50,8 +51,8 @@ def test_address_does_not_leak_into_template():
 def test_address_does_not_leak_into_next_event():
     consumer = _create_consumer()
 
-    consumer.handle_event("A_alarm", {})
-    consumer.handle_event("B_alarm", {})
+    consumer.handle_event(Event("A", "alarm"), _action("A_alarm"))
+    consumer.handle_event(Event("B", "alarm"), _action("B_alarm"))
 
     op_a = consumer.connectapi.send_operation.call_args_list[0].args[0]
     op_b = consumer.connectapi.send_operation.call_args_list[1].args[0]
@@ -62,13 +63,11 @@ def test_address_does_not_leak_into_next_event():
 def test_configured_url_is_used():
     consumer = Connect(
         name="Connect",
-        emitter=EventEmitter(),
-        events_config=EVENTS,
         params={"token": "ABC", "url": "https://example.org/"},
     )
     with mock.patch("requests.post") as post:
         post.return_value.status_code = 204
-        consumer.handle_event("A_alarm", {})
+        consumer.handle_event(Event("A", "alarm"), _action("A_alarm"))
 
     assert post.call_args.args[0] == (
         "https://example.org/interfaces/public/operation"
