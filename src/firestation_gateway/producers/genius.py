@@ -1,9 +1,10 @@
-import threading
 import time
 import logging
 from pathlib import Path
 from typing import Any, Dict
 from periphery import GPIO
+
+from firestation_gateway.plugin import Producer
 
 LOGGER = logging.getLogger(__name__)
 
@@ -16,7 +17,10 @@ class GeniusState:
     IDLE, ACTIVE, ALARM = range(3)
 
 
-class Genius(threading.Thread):
+class Genius(Producer):
+    type = "genius"
+    events = ("alarm", "selftest", "idle")
+
     STATE_IDLE, STATE_ACTIVE, STATE_ALARM = range(3)
 
     def __init__(
@@ -26,13 +30,8 @@ class Genius(threading.Thread):
         events_config: Dict[str, Dict[str, Any]],
         config: Dict[str, Any],
     ) -> None:
-        super().__init__(name=name)
-        self.emitter = emitter
-        self.config = config
-        self.events_config = events_config
-        self.running = True
+        super().__init__(name, emitter, events_config, config)
 
-        self.events: Dict[str, Any] = config.get("events", {})
         try:
             line = int(config.get("line", -1))
         except ValueError:
@@ -71,19 +70,13 @@ class Genius(threading.Thread):
             # this is a selftest
             LOGGER.debug("EVT: Selftest")
 
-            self.emitter.emit(
-                self.name + "_selftest",
-                {"time": time.asctime(), "source": self.name},
-            )
+            self.emit("selftest")
 
         if pending == GeniusState.IDLE and self._state != GeniusState.IDLE:
             # transion from Any-State -> IDLE
             LOGGER.info("STATE: Idle")
             LOGGER.debug("EVT: Idle")
-            self.emitter.emit(
-                self.name + "_idle",
-                {"time": time.asctime(), "source": self.name},
-            )
+            self.emit("idle")
         elif (
             pending == GeniusState.ACTIVE and self._state != GeniusState.ACTIVE
         ):
@@ -93,10 +86,7 @@ class Genius(threading.Thread):
             # transion from Any-State -> ALARM
             LOGGER.info("STATE: Alarm")
             # sending event on state alarm
-            self.emitter.emit(
-                self.name + "_alarm",
-                {"time": time.asctime(), "source": self.name},
-            )
+            self.emit("alarm")
 
         if self._state != pending:
             LOGGER.debug("New state: %d -> %d", self._state, pending)
@@ -118,6 +108,3 @@ class Genius(threading.Thread):
             sleep_time = self._sampling_interval - elapsed
             if sleep_time > 0:
                 time.sleep(sleep_time)
-
-    def stop(self) -> None:
-        self.running = False

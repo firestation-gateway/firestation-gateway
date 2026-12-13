@@ -3,12 +3,12 @@ from typing import Any
 
 from pyee import EventEmitter
 
-from firestation_gateway.consumers.base import BaseConsumerQueued
+from firestation_gateway.plugin import Consumer
 
 
-class FailingConsumer(BaseConsumerQueued):
+class FailingConsumer(Consumer):
     def __init__(self, emitter):
-        super().__init__("Failing", emitter, ["evt_fail", "evt_ok"])
+        super().__init__("Failing", emitter, ["evt_fail", "evt_ok"], {})
         self.handled = []
 
     def handle_event(self, event_name: str, data: Any):

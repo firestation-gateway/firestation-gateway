@@ -1,9 +1,10 @@
-import threading
 import time
 import logging
 from pathlib import Path
 from typing import Any, Dict
 from periphery import GPIO
+
+from firestation_gateway.plugin import Producer
 
 LOGGER = logging.getLogger(__name__)
 
@@ -14,7 +15,10 @@ class GenericInputState:
     IDLE, ACTIVE, ALARM = range(3)
 
 
-class GenericInput(threading.Thread):
+class GenericInput(Producer):
+    type = "generic-input"
+    events = ("alarm", "idle")
+
     STATE_IDLE, STATE_ACTIVE, STATE_ALARM = range(3)
 
     def __init__(
@@ -24,11 +28,7 @@ class GenericInput(threading.Thread):
         events_config: list,
         config: Dict[str, Any],
     ) -> None:
-        super().__init__(name=name)
-        self.emitter = emitter
-        self.config = config
-        self.events = events_config
-        self.running = True
+        super().__init__(name, emitter, events_config, config)
 
         bias = config.get("bias", "default")
         if bias not in ["pull_up", "pull_down", "default"]:
@@ -110,19 +110,13 @@ class GenericInput(threading.Thread):
             and pending == GenericInputState.ALARM
         ):
             LOGGER.info("STATE: Active -> Alarm")
-            self.emitter.emit(
-                self.name + "_alarm",
-                {"time": time.asctime(), "source": self.name},
-            )
+            self.emit("alarm")
         if (
             pending == GenericInputState.IDLE
             and self._state != GenericInputState.IDLE
         ):
             LOGGER.info("STATE: -> Idle")
-            self.emitter.emit(
-                self.name + "_idle",
-                {"time": time.asctime(), "source": self.name},
-            )
+            self.emit("idle")
 
         if self._state != pending:
             LOGGER.debug("New state: %d -> %d", self._state, pending)
@@ -144,6 +138,3 @@ class GenericInput(threading.Thread):
             sleep_time = self._sampling_interval - elapsed
             if sleep_time > 0:
                 time.sleep(sleep_time)
-
-    def stop(self) -> None:
-        self.running = False

@@ -1,6 +1,6 @@
 import logging
 from typing import Any
-from .base import BaseConsumerQueued
+from firestation_gateway.plugin import Consumer
 from periphery import GPIO
 
 LOGGER = logging.getLogger(__name__)
@@ -27,7 +27,9 @@ def _cfg_to_bool(value):
     return True
 
 
-class GenericPrintout(BaseConsumerQueued):
+class GenericPrintout(Consumer):
+    type = "generic-printout"
+
     def __init__(
         self,
         name: str,
@@ -35,9 +37,7 @@ class GenericPrintout(BaseConsumerQueued):
         events_config,
         config,
     ):
-        super().__init__(name, emitter, events_config)
-        self.events_config = events_config
-        _ = config
+        super().__init__(name, emitter, events_config, config)
         LOGGER.info("%s: activated", name)
         LOGGER.debug(self.events_config)
 
@@ -54,7 +54,9 @@ class GenericPrintout(BaseConsumerQueued):
             LOGGER.info(message)
 
 
-class GenericOutput(BaseConsumerQueued):
+class GenericOutput(Consumer):
+    type = "generic-output"
+
     def __init__(
         self,
         name: str,
@@ -62,9 +64,7 @@ class GenericOutput(BaseConsumerQueued):
         events_config,
         config,
     ):
-        super().__init__(name, emitter, events_config)
-        self.events_config = events_config
-        _ = config
+        super().__init__(name, emitter, events_config, config)
         try:
             line = int(config["line"])
         except KeyError as e:

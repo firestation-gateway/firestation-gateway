@@ -3,7 +3,7 @@ from typing import Any
 import requests
 from firestation_gateway import tetracontrol
 
-from .base import BaseConsumerQueued
+from firestation_gateway.plugin import Consumer
 
 
 LOGGER = logging.getLogger(__name__)
@@ -29,7 +29,9 @@ sds_prototype = {
 }
 
 
-class Tetracontrol(BaseConsumerQueued):
+class Tetracontrol(Consumer):
+    type = "tetracontrol"
+
     def __init__(
         self,
         name: str,
@@ -37,8 +39,7 @@ class Tetracontrol(BaseConsumerQueued):
         events_config,
         config,
     ):
-        super().__init__(name, emitter, events_config)
-        self.events_config = events_config
+        super().__init__(name, emitter, events_config, config)
         self.token = config.get("token")
         self.url = config.get("url")
         self.testmode = config.get("testmode", False)

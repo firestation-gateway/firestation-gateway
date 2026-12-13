@@ -5,7 +5,7 @@ from typing import Any
 import requests
 from firestation_gateway import connectapi
 
-from .base import BaseConsumerQueued
+from firestation_gateway.plugin import Consumer
 
 
 LOGGER = logging.getLogger(__name__)
@@ -29,7 +29,9 @@ operation = {
 }
 
 
-class Connect(BaseConsumerQueued):
+class Connect(Consumer):
+    type = "connect"
+
     def __init__(
         self,
         name: str,
@@ -37,8 +39,7 @@ class Connect(BaseConsumerQueued):
         events_config,
         config,
     ):
-        super().__init__(name, emitter, events_config)
-        self.events_config = events_config
+        super().__init__(name, emitter, events_config, config)
         self.testmode = config.get("testmode", False)
         if self.testmode:
             LOGGER.warning(
