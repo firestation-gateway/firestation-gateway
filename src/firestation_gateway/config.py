@@ -19,9 +19,16 @@ Configuration format (version 2):
 
 The old format (version 1, without 'version' key) defines the actions
 per consumer in its 'events' section. It is converted on load.
+
+Secrets like tokens can be stored in a separate file 'secrets.yaml'
+next to the configuration and referenced with the tag '!secret':
+
+    params:
+      token: !secret tetracontrol_token
 """
 
 import dataclasses
+import stat
 from pathlib import Path
 from typing import Any, Literal, Optional, Union
 
@@ -33,6 +40,8 @@ from .plugin import Plugin, PluginParams
 from .router import Route, RouteAction
 
 CONFIG_VERSION = 2
+# default file name of the secrets, in the directory of the configuration
+SECRETS_FILE = "secrets.yaml"
 
 
 class ConfigError(Exception):
@@ -41,6 +50,23 @@ class ConfigError(Exception):
     def __init__(self, errors: list[str]) -> None:
         super().__init__("\n".join(errors))
         self.errors = errors
+
+
+@dataclasses.dataclass(frozen=True)
+class SecretRef:
+    """Reference to a secret, written as '!secret <name>' in YAML."""
+
+    name: str
+
+
+class _ConfigLoader(yaml.SafeLoader):  # pylint: disable=too-many-ancestors
+    """YAML loader supporting the '!secret' tag."""
+
+
+_ConfigLoader.add_constructor(
+    "!secret",
+    lambda loader, node: SecretRef(loader.construct_scalar(node)),
+)
 
 
 class _Model(BaseModel):
@@ -104,6 +130,7 @@ class GatewayConfig:
     routes: list[Route]
     # version of the loaded file (1: converted on load)
     version: int = CONFIG_VERSION
+    warnings: list[str] = dataclasses.field(default_factory=list)
 
 
 def _format_errors(prefix: str, error: ValidationError) -> list[str]:
@@ -288,12 +315,58 @@ def _validate_routes(
     return routes
 
 
-def validate(raw: Any) -> GatewayConfig:
+def _resolve_secrets(
+    value: Any,
+    secrets: Optional[dict[str, Any]],
+    source: str,
+    errors: list[str],
+    location: str = "config",
+) -> Any:
+    """Replace all SecretRef in a configuration by the secret values."""
+    if isinstance(value, SecretRef):
+        if secrets is None:
+            errors.append(
+                f"{location}: secret '{value.name}' not found "
+                f"({source} does not exist)"
+            )
+        elif value.name not in secrets:
+            errors.append(
+                f"{location}: secret '{value.name}' not found in {source}"
+            )
+        else:
+            return secrets[value.name]
+        return None
+    if isinstance(value, dict):
+        return {
+            key: _resolve_secrets(
+                item, secrets, source, errors, f"{location}.{key}"
+            )
+            for key, item in value.items()
+        }
+    if isinstance(value, list):
+        return [
+            _resolve_secrets(item, secrets, source, errors, f"{location}.{i}")
+            for i, item in enumerate(value)
+        ]
+    return value
+
+
+def validate(
+    raw: Any,
+    secrets: Optional[dict[str, Any]] = None,
+    secrets_source: str = "secrets",
+) -> GatewayConfig:
     """Validate a configuration (as loaded from YAML).
 
-    A configuration of version 1 is converted to version 2 first.
+    References to secrets are resolved with 'secrets' first. A
+    configuration of version 1 is converted to version 2.
     Raises ConfigError with all errors found.
     """
+    errors: list[str] = []
+    raw = _resolve_secrets(raw, secrets, secrets_source, errors)
+    if errors:
+        raise ConfigError(errors)
+
     version = raw.get("version", 1) if isinstance(raw, dict) else 1
     locations: dict[str, str] = {}
     if version == 1:
@@ -304,7 +377,6 @@ def validate(raw: Any) -> GatewayConfig:
     except ValidationError as e:
         raise ConfigError(_format_errors("config", e)) from e
 
-    errors: list[str] = []
     names: set[str] = set()
     producers = _validate_plugins(
         errors, "producer", cfg.producers, registry.producers, names
@@ -330,16 +402,61 @@ def validate(raw: Any) -> GatewayConfig:
     )
 
 
-def load(path: Union[str, Path]) -> GatewayConfig:
-    """Load and validate a configuration file.
-
-    Raises ConfigError if the file cannot be read or is invalid.
-    """
+def _read_yaml(path: Path, loader: type = yaml.SafeLoader) -> Any:
     try:
         with open(path, "r", encoding="utf-8") as f:
-            raw = yaml.safe_load(f)
+            # loader is yaml.SafeLoader or derived from it
+            return yaml.load(f, Loader=loader)
     except OSError as e:
         raise ConfigError([f"{path}: {e.strerror}"]) from e
     except yaml.YAMLError as e:
         raise ConfigError([f"{path}: invalid YAML: {e}"]) from e
-    return validate(raw)
+
+
+def load_secrets(path: Path) -> tuple[dict[str, Any], list[str]]:
+    """Load a secrets file. Returns the secrets and warnings."""
+    secrets = _read_yaml(path) or {}
+    if not isinstance(secrets, dict) or not all(
+        isinstance(key, str) and not isinstance(value, (dict, list))
+        for key, value in secrets.items()
+    ):
+        raise ConfigError([f"{path}: must contain 'name: value' entries"])
+
+    warnings = []
+    mode = path.stat().st_mode
+    if mode & (stat.S_IRWXG | stat.S_IRWXO):
+        warnings.append(
+            f"{path}: readable by other users, restrict it with "
+            f"'chmod 600 {path}'"
+        )
+    return secrets, warnings
+
+
+def load(
+    path: Union[str, Path],
+    secrets_path: Union[str, Path, None] = None,
+) -> GatewayConfig:
+    """Load and validate a configuration file.
+
+    Secrets are loaded from 'secrets_path', by default from 'secrets.yaml'
+    in the directory of the configuration (if it exists).
+    Raises ConfigError if a file cannot be read or is invalid.
+    """
+    path = Path(path)
+    raw = _read_yaml(path, _ConfigLoader)
+
+    if secrets_path is None:
+        secrets_path = path.parent / SECRETS_FILE
+        required = False
+    else:
+        secrets_path = Path(secrets_path)
+        required = True
+
+    secrets = None
+    warnings: list[str] = []
+    if required or secrets_path.exists():
+        secrets, warnings = load_secrets(secrets_path)
+
+    cfg = validate(raw, secrets, f"secrets file '{secrets_path}'")
+    cfg.warnings.extend(warnings)
+    return cfg

@@ -28,6 +28,12 @@ def setup_logging(level=logging.INFO):
     "--config", help="Specify a configuration file", default="config.yaml"
 )
 @click.option(
+    "--secrets",
+    help="Specify the secrets file "
+    "(default: secrets.yaml next to the configuration file)",
+    default=None,
+)
+@click.option(
     "--generate-config",
     help="Output a example configuration file",
     is_flag=True,
@@ -43,7 +49,7 @@ def setup_logging(level=logging.INFO):
     help="Output the JSON schema of all plugin types",
     is_flag=True,
 )
-def main(config, generate_config, check_config, print_schema):
+def main(config, secrets, generate_config, check_config, print_schema):
     if generate_config:
         # Output config example and exits
         script_path = Path(__file__)
@@ -59,11 +65,13 @@ def main(config, generate_config, check_config, print_schema):
 
     if check_config:
         try:
-            gw_config.load(config)
+            gw_cfg = gw_config.load(config, secrets)
         except gw_config.ConfigError as e:
             for error in e.errors:
                 click.echo(error, err=True)
             sys.exit(1)
+        for warning in gw_cfg.warnings:
+            click.echo(f"Warning: {warning}", err=True)
         click.echo(f"{config}: OK")
         sys.exit(0)
 
@@ -73,12 +81,14 @@ def main(config, generate_config, check_config, print_schema):
     )
     logging.debug("Use config: %s", config)
     try:
-        gw_cfg = gw_config.load(config)
+        gw_cfg = gw_config.load(config, secrets)
     except gw_config.ConfigError as e:
         logging.error("Invalid configuration '%s':", config)
         for error in e.errors:
             logging.error("  %s", error)
         sys.exit(1)
+    for warning in gw_cfg.warnings:
+        logging.warning(warning)
 
     if gw_cfg.version < gw_config.CONFIG_VERSION:
         logging.warning(
