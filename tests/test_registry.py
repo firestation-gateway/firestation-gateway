@@ -30,7 +30,7 @@ def _registry(monkeypatch, eps, base=Producer, builtins=()):
 
 
 def test_builtin_types():
-    assert registry.producers.types() == ["generic-input", "genius"]
+    assert registry.producers.types() == ["generic-input", "genius", "schedule"]
     assert registry.consumers.types() == [
         "connect",
         "generic-output",

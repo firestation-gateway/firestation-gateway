@@ -18,7 +18,7 @@ from typing import Any, Optional
 
 from .consumers import Connect, GenericOutput, GenericPrintout, Tetracontrol
 from .plugin import Consumer, Plugin, Producer
-from .producers import GenericInput, Genius
+from .producers import GenericInput, Genius, Schedule
 
 LOGGER = logging.getLogger(__name__)
 
@@ -86,7 +86,9 @@ class Registry:
         return sorted(self.plugins)
 
 
-producers = Registry(PRODUCER_GROUP, Producer, [Genius, GenericInput])
+producers = Registry(
+    PRODUCER_GROUP, Producer, [Genius, GenericInput, Schedule]
+)
 consumers = Registry(
     CONSUMER_GROUP,
     Consumer,

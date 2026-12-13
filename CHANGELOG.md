@@ -30,6 +30,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     invalid configuration is not used.
   - Status file `status.json` (state, health, last events and deliveries),
     new option `--status-file`.
+  - Producer(schedule): New producer type for events at fixed times (e.g. a
+    weekly test alarm).
 
 ### Changed
 
