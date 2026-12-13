@@ -21,6 +21,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - New option `--migrate-config` to convert a configuration to version 2.
   - New option `--check-config` to validate a configuration file.
   - New option `--schema` to output the JSON schema of all plugin types.
+  - The gateway stops with exit code 1 if a plugin is unhealthy (thread
+    died, producer hangs, consumer busy too long), so systemd restarts it.
+  - systemd notify support (`Type=notify`, `WatchdogSec=`).
+  - Consumer(tetracontrol, connect): Retry after temporary errors
+    (parameters `retries`, `retry_delay`).
 
 ### Changed
 
@@ -37,6 +42,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
   - Consumer(connect): The `url` parameter is used.
   - Producer(generic-input): Bias `disable` is accepted.
+  - Stop cleanly on SIGTERM. Queued events (e.g. an alarm right before a
+    restart) are handled before stopping.
 
 ### Migration
 

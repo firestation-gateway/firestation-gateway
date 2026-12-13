@@ -9,8 +9,11 @@ from firestation_gateway.plugin import (
     Consumer,
     DigitString,
     Event,
-    PluginParams,
+    RetryableError,
+    RetryParams,
 )
+
+from .http import temporary_errors
 
 
 LOGGER = logging.getLogger(__name__)
@@ -39,7 +42,7 @@ sds_prototype = {
 class Tetracontrol(Consumer):
     type = "tetracontrol"
 
-    class Params(PluginParams):
+    class Params(RetryParams):
         url: str = Field(description="URL of the TETRAcontrol server")
         token: SecretStr = Field(description="TETRAcontrol user key")
         testmode: bool = Field(
@@ -100,9 +103,9 @@ class Tetracontrol(Consumer):
         LOGGER.info(sds)
         if not self.testmode:
             try:
-                r = self.tetracontrol.sds(sds)
+                r = self.retry(temporary_errors(self.tetracontrol.sds), sds)
                 LOGGER.info(r.text)
-            except requests.exceptions.ConnectionError as e:
-                LOGGER.error(e)
-            except requests.exceptions.HTTPError as e:
-                LOGGER.error(e)
+            except RetryableError as e:
+                LOGGER.error("%s: SDS not sent (gave up): %s", self.name, e)
+            except requests.RequestException as e:
+                LOGGER.error("%s: SDS not sent: %s", self.name, e)

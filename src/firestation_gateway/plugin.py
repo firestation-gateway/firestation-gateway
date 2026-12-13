@@ -17,7 +17,15 @@ import logging
 import queue
 import threading
 import time
-from typing import Annotated, Any, Callable, ClassVar, Optional, Union
+from typing import (
+    Annotated,
+    Any,
+    Callable,
+    ClassVar,
+    Optional,
+    TypeVar,
+    Union,
+)
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 
@@ -29,6 +37,10 @@ HEARTBEAT_TIMEOUT = 10.0
 # a consumer is unhealthy when handling a single event takes longer than
 # this time in s (including retries)
 BUSY_TIMEOUT = 300.0
+# max. delay between two retries in s
+RETRY_DELAY_MAX = 60.0
+
+T = TypeVar("T")
 
 
 def _reject_number(value: Any) -> Any:
@@ -56,6 +68,32 @@ class PluginParams(BaseModel):
 
     # unknown keys are errors, so typos in the config do not go unnoticed
     model_config = ConfigDict(extra="forbid", coerce_numbers_to_str=True)
+
+
+class RetryParams(PluginParams):
+    """Parameters for consumers retrying after temporary errors.
+
+    The limits keep the total time of all retries below BUSY_TIMEOUT.
+    """
+
+    retries: int = Field(
+        default=3,
+        ge=0,
+        le=5,
+        description="Number of retries after a temporary error "
+        "(e.g. network error)",
+    )
+    retry_delay: float = Field(
+        default=2.0,
+        ge=0,
+        le=10,
+        description="Delay before the first retry in s, doubled for each "
+        "further retry",
+    )
+
+
+class RetryableError(Exception):
+    """Temporary error, the operation can be retried (see Consumer.retry)."""
 
 
 class ActionParams(BaseModel):
@@ -252,3 +290,30 @@ class Consumer(Plugin):
 
     def handle(self, event: Event, action: ActionParams) -> None:
         """Handle a single event. Override in subclasses."""
+
+    def retry(self, func: Callable[..., T], *args: Any, **kwargs: Any) -> T:
+        """Call func(*args, **kwargs), retry it if it raises RetryableError.
+
+        The number of retries and the delay are taken from the parameters
+        (see RetryParams). Raises the last RetryableError if all retries
+        failed.
+        """
+        retries = getattr(self.params, "retries", 0)
+        delay = getattr(self.params, "retry_delay", 0.0)
+        for attempt in range(retries + 1):
+            try:
+                return func(*args, **kwargs)
+            except RetryableError as e:
+                if attempt >= retries:
+                    raise
+                wait = min(delay * 2**attempt, RETRY_DELAY_MAX)
+                LOGGER.warning(
+                    "%s: %s - retry %d/%d in %.0fs",
+                    self.name,
+                    e,
+                    attempt + 1,
+                    retries,
+                    wait,
+                )
+                time.sleep(wait)
+        raise AssertionError("not reached")
