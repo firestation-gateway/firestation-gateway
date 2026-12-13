@@ -26,6 +26,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - systemd notify support (`Type=notify`, `WatchdogSec=`).
   - Consumer(tetracontrol, connect): Retry after temporary errors
     (parameters `retries`, `retry_delay`).
+  - Reload the configuration on SIGHUP without restarting the process. An
+    invalid configuration is not used.
+  - Status file `status.json` (state, health, last events and deliveries),
+    new option `--status-file`.
 
 ### Changed
 

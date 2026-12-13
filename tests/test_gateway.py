@@ -8,7 +8,7 @@ from pathlib import Path
 
 import firestation_gateway
 from firestation_gateway import config, core
-from firestation_gateway.gateway import Gateway
+from firestation_gateway.gateway import Gateway, Runner
 from firestation_gateway.plugin import (
     ActionParams,
     Consumer,
@@ -43,21 +43,26 @@ def test_queued_events_are_handled_on_stop():
     assert len(consumer.handled) == 10
 
 
+def _runner(cfg):
+    return Runner(cfg, lambda: cfg, EXAMPLE_FILE)
+
+
 def test_run_until_stop_requested():
-    gateway = Gateway(config.load(EXAMPLE_FILE))
-    thread = threading.Thread(target=gateway.run)
+    runner = _runner(config.load(EXAMPLE_FILE))
+    thread = threading.Thread(target=runner.run)
     thread.start()
     time.sleep(0.3)
+    gateway = runner.gateway
     assert all(p.is_alive() for p in gateway.producers + gateway.consumers)
 
-    gateway.request_stop()
+    runner.request_stop()
     thread.join(timeout=5.0)
 
     assert not thread.is_alive()
     assert not any(p.is_alive() for p in gateway.producers + gateway.consumers)
 
 
-def test_sigterm_stops_gateway():
+def test_sigterm_stops_gateway(tmp_path):
     proc = subprocess.Popen(
         [
             sys.executable,
@@ -65,6 +70,8 @@ def test_sigterm_stops_gateway():
             "from firestation_gateway import main; main()",
             "--config",
             str(EXAMPLE_FILE),
+            "--status-file",
+            str(tmp_path / "status.json"),
         ],
         stderr=subprocess.PIPE,
         text=True,
@@ -110,19 +117,18 @@ def _specs(classes):
     return [config.PluginSpec(cls, cls.__name__, cls.Params()) for cls in classes]
 
 
-def _gateway(producers=(), consumers=()):
-    cfg = config.GatewayConfig(
+def _cfg(producers=(), consumers=()):
+    return config.GatewayConfig(
         producers=_specs(producers), consumers=_specs(consumers), routes=[]
     )
-    return Gateway(cfg)
 
 
-def _run(gateway, timeout=5.0):
+def _run(runner, timeout=5.0):
     result = []
-    thread = threading.Thread(target=lambda: result.append(gateway.run()))
+    thread = threading.Thread(target=lambda: result.append(runner.run()))
     thread.start()
     thread.join(timeout)
-    gateway.request_stop()
+    runner.request_stop()
     thread.join(timeout)
     return result
 
@@ -130,10 +136,10 @@ def _run(gateway, timeout=5.0):
 def test_crashed_producer_stops_gateway(monkeypatch):
     monkeypatch.setattr("firestation_gateway.gateway.LOOP_INTERVAL", 0.05)
     monkeypatch.setattr(threading, "excepthook", lambda args: None)
-    gateway = _gateway(producers=[CrashingProducer])
+    runner = _runner(_cfg(producers=[CrashingProducer]))
 
-    assert _run(gateway) == [False]
-    assert gateway.check_health() == [
+    assert _run(runner) == [False]
+    assert runner.gateway.check_health() == [
         "CrashingProducer: thread is not running"
     ]
 
@@ -141,9 +147,9 @@ def test_crashed_producer_stops_gateway(monkeypatch):
 def test_hanging_producer_is_unhealthy(monkeypatch):
     monkeypatch.setattr("firestation_gateway.gateway.LOOP_INTERVAL", 0.05)
     monkeypatch.setattr("firestation_gateway.plugin.HEARTBEAT_TIMEOUT", 0.2)
-    gateway = _gateway(producers=[HangingProducer])
+    runner = _runner(_cfg(producers=[HangingProducer]))
 
-    assert _run(gateway) == [False]
+    assert _run(runner) == [False]
 
 
 def test_busy_consumer_is_unhealthy(monkeypatch):

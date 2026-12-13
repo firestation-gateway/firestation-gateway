@@ -1,13 +1,21 @@
-"""Runtime of the gateway: creates, starts and stops all plugins."""
+"""Runtime of the gateway: creates, starts and stops all plugins.
+
+Gateway: the plugins of one configuration and the router between them.
+Runner: runs a Gateway, checks its health, reloads the configuration on
+request and reports the status (status file, systemd).
+"""
 
 import logging
 import threading
 import time
+from pathlib import Path
+from typing import Callable, Optional
 
 from . import systemd
-from .config import GatewayConfig
-from .plugin import Consumer, Producer
+from .config import ConfigError, GatewayConfig
+from .plugin import Consumer, Event, Producer
 from .router import Router
+from .status import Status
 
 LOGGER = logging.getLogger(__name__)
 
@@ -21,15 +29,21 @@ LOOP_INTERVAL = 1.0
 class Gateway:
     """All plugins of a configuration and the router between them."""
 
-    def __init__(self, cfg: GatewayConfig) -> None:
+    def __init__(
+        self, cfg: GatewayConfig, status: Optional[Status] = None
+    ) -> None:
+        self.status = status or Status(None)
         self.consumers: list[Consumer] = [
-            spec.create() for spec in cfg.consumers
+            spec.create(report=self.status.delivery) for spec in cfg.consumers
         ]
         self.router = Router(cfg.routes, {c.name: c for c in self.consumers})
         self.producers: list[Producer] = [
-            spec.create(publish=self.router.publish) for spec in cfg.producers
+            spec.create(publish=self._publish) for spec in cfg.producers
         ]
-        self._stop_event = threading.Event()
+
+    def _publish(self, event: Event) -> None:
+        self.status.event(event)
+        self.router.publish(event)
 
     def start(self) -> None:
         """Start all plugin threads."""
@@ -65,10 +79,6 @@ class Gateway:
             consumer.stop()
         join(self.consumers)
 
-    def request_stop(self) -> None:
-        """Request run() to stop. Can be called from any thread."""
-        self._stop_event.set()
-
     def check_health(self) -> list[str]:
         """Return the problems of all plugins (empty if all are healthy)."""
         problems = []
@@ -78,18 +88,104 @@ class Gateway:
                 problems.append(f"{plugin.name}: {problem}")
         return problems
 
+
+class Runner:
+    """Runs the gateway until stopped, reloads the configuration on request.
+
+    request_stop() and request_reload() can be called from any thread or a
+    signal handler.
+    """
+
+    def __init__(
+        self,
+        cfg: GatewayConfig,
+        load: Callable[[], GatewayConfig],
+        config_path: Path,
+        status: Optional[Status] = None,
+    ) -> None:
+        self.cfg = cfg
+        self._load = load
+        self._config_path = config_path
+        self.status = status or Status(None)
+        self.gateway: Optional[Gateway] = None
+        self._stop = threading.Event()
+        self._reload = threading.Event()
+        self._wake = threading.Event()
+
+    def request_stop(self) -> None:
+        self._stop.set()
+        self._wake.set()
+
+    def request_reload(self) -> None:
+        self._reload.set()
+        self._wake.set()
+
+    def _start(self, cfg: GatewayConfig) -> Gateway:
+        gateway = Gateway(cfg, self.status)
+        gateway.start()
+        self.status.set_config(self._config_path, cfg.version, gateway)
+        self.status.set_state("running")
+        self.status.write(time.monotonic())
+        return gateway
+
+    def _do_reload(self) -> None:
+        """Load the configuration again and restart the plugins with it.
+
+        An invalid configuration is not used, the gateway keeps running
+        with the current one.
+        """
+        LOGGER.info("Reloading configuration...")
+        try:
+            cfg = self._load()
+        except ConfigError as e:
+            LOGGER.error("Reload: invalid configuration, not used:")
+            for error in e.errors:
+                LOGGER.error("  %s", error)
+            self.status.set_reload(False, e.errors)
+            return
+        for warning in cfg.warnings:
+            LOGGER.warning(warning)
+
+        assert self.gateway is not None
+        self.status.set_state("reloading")
+        self.status.write(time.monotonic())
+        # the old plugins must be stopped first, e.g. a GPIO line cannot
+        # be opened twice
+        self.gateway.stop()
+        self.gateway = None
+        try:
+            self.gateway = self._start(cfg)
+        except Exception as e:  # pylint: disable=broad-exception-caught
+            LOGGER.exception("Reload: start failed, using old configuration")
+            self.gateway = self._start(self.cfg)
+            # report only now: the plugins run again (with the old config)
+            self.status.set_reload(False, [f"Start failed: {e}"])
+            return
+        self.cfg = cfg
+        self.status.set_reload(True)
+        LOGGER.info("Configuration reloaded")
+
     def run(self) -> bool:
-        """Start the plugins and run until request_stop() is called.
+        """Run until request_stop() is called.
 
         Stops early if a plugin is unhealthy (e.g. its thread died), so the
         service can be restarted. Returns False in this case.
         """
-        self.start()
+        self.gateway = self._start(self.cfg)
         systemd.notify("READY=1")
         healthy = True
         try:
-            while not self._stop_event.wait(LOOP_INTERVAL):
-                problems = self.check_health()
+            while True:
+                self._wake.wait(LOOP_INTERVAL)
+                self._wake.clear()
+                if self._stop.is_set():
+                    break
+                if self._reload.is_set():
+                    self._reload.clear()
+                    self._do_reload()
+
+                problems = self.gateway.check_health()
+                self.status.set_health(problems)
                 if problems:
                     for problem in problems:
                         LOGGER.error("Unhealthy: %s", problem)
@@ -97,8 +193,14 @@ class Gateway:
                     break
                 # only a healthy gateway resets the systemd watchdog
                 systemd.notify("WATCHDOG=1")
+                self.status.write_if_needed(time.monotonic())
         finally:
             LOGGER.info("Stopping...")
             systemd.notify("STOPPING=1")
-            self.stop()
+            self.status.set_state("stopping")
+            self.status.write(time.monotonic())
+            if self.gateway is not None:
+                self.gateway.stop()
+            self.status.set_state("stopped")
+            self.status.write(time.monotonic())
         return healthy

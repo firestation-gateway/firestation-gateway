@@ -7,7 +7,7 @@ import pytest
 
 import firestation_gateway
 from firestation_gateway import config, core, systemd
-from firestation_gateway.gateway import Gateway
+from firestation_gateway.gateway import Runner
 
 EXAMPLE_FILE = (
     Path(firestation_gateway.__file__).parent / core.CONFIG_EXAMPLE_FILE
@@ -51,11 +51,12 @@ def test_notify_error_is_not_raised(monkeypatch, tmp_path):
 
 def test_gateway_notifies_systemd(notify_socket, monkeypatch):
     monkeypatch.setattr("firestation_gateway.gateway.LOOP_INTERVAL", 0.05)
-    gateway = Gateway(config.load(EXAMPLE_FILE))
-    thread = threading.Thread(target=gateway.run)
+    cfg = config.load(EXAMPLE_FILE)
+    runner = Runner(cfg, lambda: cfg, EXAMPLE_FILE)
+    thread = threading.Thread(target=runner.run)
     thread.start()
     time.sleep(0.3)
-    gateway.request_stop()
+    runner.request_stop()
     thread.join(5.0)
 
     messages = notify_socket()
