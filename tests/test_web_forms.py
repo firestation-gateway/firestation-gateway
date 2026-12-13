@@ -152,18 +152,28 @@ def test_validation_errors(form, field, message):
     assert message in errors[field]
 
 
-def test_validation_error_of_nested_field():
+def test_validation_error_of_digits():
+    fields = _fields(Tetracontrol.Action, part="action")
+    params, _ = forms.parse_form(
+        fields, {"params.dest": "12a", "params.enabled": "on"}
+    )
+    errors = forms.validation_errors(Tetracontrol.Action, params, fields)
+    assert errors["dest"] == "Nur Ziffern erlaubt."
+
+
+def test_connect_ric_is_free_text():
     fields = _fields(Connect.Action, type_name="connect", part="action")
+    assert _by_name(fields)["ric"].kind == "text"
     params, _ = forms.parse_form(
         fields,
         {
-            "params.ric": "12a",
+            "params.ric": "1231234_23",
             "params.keyword": "F-RWM",
             "params.enabled": "on",
         },
     )
-    errors = forms.validation_errors(Connect.Action, params, fields)
-    assert errors == {"ric": "Nur Ziffern erlaubt."}
+    assert params["ric"] == "1231234_23"
+    assert not forms.validation_errors(Connect.Action, params, fields)
 
 
 def test_connect_required_fields():
