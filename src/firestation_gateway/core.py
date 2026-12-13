@@ -1,7 +1,7 @@
 import json
 import logging
+import signal
 import sys
-import time
 from pathlib import Path
 
 import click
@@ -11,7 +11,7 @@ import firestation_gateway
 from . import config as gw_config
 from . import migrate
 from . import registry
-from .router import Router
+from .gateway import Gateway
 
 CONFIG_EXAMPLE_FILE = "config.example.yaml"
 
@@ -123,31 +123,18 @@ def main(  # pylint: disable=too-many-arguments,too-many-positional-arguments
             config,
         )
 
-    consumers = [spec.create() for spec in gw_cfg.consumers]
-    router = Router(gw_cfg.routes, {c.name: c for c in consumers})
-    producers = [
-        spec.create(publish=router.publish) for spec in gw_cfg.producers
-    ]
+    gateway = Gateway(gw_cfg)
 
-    # Start Threads
-    for p in producers:
-        p.start()
-    for c in consumers:
-        c.start()
+    def handle_signal(signum, _frame):
+        logging.info("Received %s", signal.Signals(signum).name)
+        gateway.request_stop()
 
-    try:
-        while True:
-            time.sleep(1)
-    except KeyboardInterrupt:
-        logging.info("KeyboardInt...")
+    # systemd stops the service with SIGTERM, Ctrl+C sends SIGINT
+    signal.signal(signal.SIGTERM, handle_signal)
+    signal.signal(signal.SIGINT, handle_signal)
 
-    # Stop Threads
-    for p in producers:
-        p.stop()
-        p.join()
-    for c in consumers:
-        c.stop()
-        c.join()
+    gateway.run()
+    logging.info("Stopped")
 
 
 if __name__ == "__main__":

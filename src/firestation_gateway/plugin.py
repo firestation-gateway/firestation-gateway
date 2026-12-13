@@ -95,7 +95,8 @@ class Plugin(threading.Thread):
         name: str,
         params: Union[PluginParams, dict[str, Any], None] = None,
     ) -> None:
-        super().__init__(name=name)
+        # daemon: a hanging plugin must not prevent the process from exiting
+        super().__init__(name=name, daemon=True)
         if not isinstance(params, self.Params):
             params = self.Params.model_validate(params or {})
         self.params = params
@@ -174,11 +175,12 @@ class Consumer(Plugin):
 
     def run(self) -> None:
         """Main loop handling all events from queue."""
-        while self.running:
+        while True:
             event, action = self.event_queue.get()
             if event is None:
-                # stop request, see stop()
-                continue
+                # stop request, see stop(): all events queued before are
+                # handled already
+                break
             try:
                 self.handle_event(event, action)
             except Exception:  # pylint: disable=broad-exception-caught
@@ -191,9 +193,9 @@ class Consumer(Plugin):
                 )
 
     def stop(self) -> None:
-        """Stop running thread."""
+        """Stop the thread after all queued events are handled."""
         super().stop()
-        # send fake event to queue for release q.get()
+        # stop marker at the end of the queue, see run()
         self.event_queue.put((None, None))
 
     def handle_event(self, event: Event, action: ActionParams) -> None:
