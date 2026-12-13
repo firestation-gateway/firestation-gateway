@@ -314,14 +314,14 @@ Legt über die Connect-API von Feuersoftware einen neuen Einsatz an.
 |---|---|---|---|
 | `enabled` | `true` / `false` | `true` | Aktion ist aktiv. Mit `false` wird nur diese Aktion übersprungen. |
 | `ric` | Ziffern als Text | – | RIC des Einsatzes (in Anführungszeichen). |
-| `keyword` | Text | – | Einsatzstichwort, z. B. `F-RWM`. |
+| `keyword` | Text | **Pflicht** | Einsatzstichwort, z. B. `F-RWM`. |
 | `facts` | Text | – | Sachverhalt. |
 | `source` | Text | – | Quelle des Einsatzes. |
-| `address` | Objekt | – | Einsatzadresse. |
+| `address` | Objekt | – | Einsatzadresse. Ohne Angabe wird der Einsatz ohne Adresse angelegt. |
 | `address.street` | Text | `""` | Straße. |
 | `address.housenumber` | Text | `""` | Hausnummer. |
 | `address.zipcode` | Text | `""` | Postleitzahl (in Anführungszeichen). |
-| `address.city` | Text | `""` | Ort. |
+| `address.city` | Text | `""` | Ort. Pflicht, wenn eine Adresse angegeben ist. |
 | `properties` | Liste | – | Zusätzliche Eigenschaften des Einsatzes als Liste, z. B. `[{Key: Achtung, Value: Text}]`. |
 
 ### `generic-output`

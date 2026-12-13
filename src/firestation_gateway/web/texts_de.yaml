@@ -93,11 +93,12 @@ consumers:
       keyword: "Einsatzstichwort, z. B. `F-RWM`."
       facts: "Sachverhalt."
       source: "Quelle des Einsatzes."
-      address: "Einsatzadresse."
+      address: >-
+        Einsatzadresse. Ohne Angabe wird der Einsatz ohne Adresse angelegt.
       address.street: "Straße."
       address.housenumber: "Hausnummer."
       address.zipcode: "Postleitzahl (in Anführungszeichen)."
-      address.city: "Ort."
+      address.city: "Ort. Pflicht, wenn eine Adresse angegeben ist."
       properties: >-
         Zusätzliche Eigenschaften des Einsatzes als Liste,
         z. B. `[{Key: Achtung, Value: Text}]`.

@@ -191,6 +191,7 @@ def _number(text: str, type_: type) -> Any:
 # German messages for the common pydantic error types
 _MESSAGES = {
     "missing": "Pflichtfeld.",
+    "string_too_short": "Pflichtfeld.",
     "int_parsing": "Bitte eine Ganzzahl eingeben.",
     "int_from_float": "Bitte eine Ganzzahl eingeben.",
     "float_parsing": "Bitte eine Zahl eingeben.",

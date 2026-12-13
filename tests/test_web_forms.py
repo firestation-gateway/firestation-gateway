@@ -155,7 +155,12 @@ def test_validation_errors(form, field, message):
 def test_validation_error_of_nested_field():
     fields = _fields(Connect.Action, type_name="connect", part="action")
     params, _ = forms.parse_form(
-        fields, {"params.ric": "12a", "params.enabled": "on"}
+        fields,
+        {
+            "params.ric": "12a",
+            "params.keyword": "F-RWM",
+            "params.enabled": "on",
+        },
     )
     errors = forms.validation_errors(Connect.Action, params, fields)
     assert errors == {"ric": "Nur Ziffern erlaubt."}
