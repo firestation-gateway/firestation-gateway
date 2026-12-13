@@ -159,3 +159,13 @@ def test_validation_error_of_nested_field():
     )
     errors = forms.validation_errors(Connect.Action, params, fields)
     assert errors == {"ric": "Nur Ziffern erlaubt."}
+
+
+def test_connect_required_fields():
+    fields = _fields(Connect.Action, type_name="connect", part="action")
+    assert _by_name(fields)["keyword"].required
+
+    errors = forms.validation_errors(
+        Connect.Action, {"address": {"street": "Teststr."}}, fields
+    )
+    assert errors == {"keyword": "Pflichtfeld.", "address.city": "Pflichtfeld."}
