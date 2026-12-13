@@ -38,7 +38,7 @@ def consumer_setup(config, emitter):
             name=consumer_cfg["name"],
             emitter=emitter,
             events_config=consumer_cfg["events"],
-            config=consumer_cfg["params"],
+            params=consumer_cfg["params"],
         )
         consumers.append(consumer)
     return consumers
@@ -55,7 +55,7 @@ def producer_setup(config, emitter):
             name=producer_cfg["name"],
             emitter=emitter,
             events_config=producer_cfg["events"],
-            config=producer_cfg["params"],
+            params=producer_cfg["params"],
         )
         producers.append(producer)
     return producers

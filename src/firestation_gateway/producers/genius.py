@@ -1,10 +1,12 @@
 import time
 import logging
 from pathlib import Path
-from typing import Any, Dict
-from periphery import GPIO
+from typing import Any
 
-from firestation_gateway.plugin import Producer
+from periphery import GPIO
+from pydantic import Field
+
+from firestation_gateway.plugin import PluginParams, Producer
 
 LOGGER = logging.getLogger(__name__)
 
@@ -23,29 +25,36 @@ class Genius(Producer):
 
     STATE_IDLE, STATE_ACTIVE, STATE_ALARM = range(3)
 
+    class Params(PluginParams):
+        line: int = Field(
+            ge=-1,
+            description="GPIO line number. -1 simulates the input: active "
+            "while the file /tmp/firestation_gw_<name>_active exists.",
+        )
+        path: str = Field(
+            default="/dev/gpiochip0", description="GPIO chip device"
+        )
+
     def __init__(
         self,
         name: str,
         emitter: Any,
-        events_config: Dict[str, Dict[str, Any]],
-        config: Dict[str, Any],
+        events_config: Any,
+        params: Any,
     ) -> None:
-        super().__init__(name, emitter, events_config, config)
-
-        try:
-            line = int(config.get("line", -1))
-        except ValueError:
-            line = -1
+        super().__init__(name, emitter, events_config, params)
+        self.params: Genius.Params
+        line = self.params.line
 
         if line >= 0:
-            chip_path = config.get("path", "/dev/gpiochip0")
-            self.pin_in = GPIO(chip_path, line, "in", inverted=True)
+            self.pin_in = GPIO(self.params.path, line, "in", inverted=True)
         else:
             self.pin_in = None
+            LOGGER.warning("%s: Input is simulated (line -1)", name)
         self._state = GeniusState.IDLE
         self._btn_counter = 0
         self._sampling_interval = TIMER_PERIOD
-        logging.info("Genius: line=%s", line)
+        LOGGER.info("%s: Genius line %s", name, line)
 
     def _read_input(self):
         if self.pin_in is not None:

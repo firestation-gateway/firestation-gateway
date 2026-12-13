@@ -49,17 +49,17 @@ consumers:
       RWM_alarm:
         enabled: true
         type: callout
-        dest: 0000000
+        dest: "0000000"
         text: "F-RWM Fwh Musterstadt*Hauptstr. 112"
       RWM_selftest:
         enabled: true
         type: callout
-        dest: 0000000
+        dest: "0000000"
         text: "Funktionsüberprüfung RWM Fwh Musterstadt"
       RWM_idle:
         enabled: true
         type: normal
-        dest: 0000000
+        dest: "0000000"
         text: "Ruhe RWM Fwh Musterstadt"
 
   - name: Connect

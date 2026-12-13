@@ -32,7 +32,7 @@ def _create_consumer():
         name="Connect",
         emitter=EventEmitter(),
         events_config=EVENTS,
-        config={"testmode": False, "token": "ABC"},
+        params={"testmode": False, "token": "ABC"},
     )
     consumer.connectapi = mock.Mock()
     return consumer

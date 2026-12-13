@@ -26,7 +26,8 @@ dependencies = [
   'pyee',
   'pyyaml',
   'python-periphery',
-  'click'
+  'click',
+  'pydantic>=2.0',
 ]
 
 # pip not supporting 'dependency-groups' we used 

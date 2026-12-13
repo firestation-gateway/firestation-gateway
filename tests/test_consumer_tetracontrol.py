@@ -10,7 +10,7 @@ EVENTS = {
     "RWM_alarm": {
         "enabled": True,
         "type": "callout",
-        "dest": 1234567,
+        "dest": "1234567",
         "text": "F-RWM",
     },
 }
@@ -21,7 +21,7 @@ def _create_consumer():
         name="Tetracontrol",
         emitter=EventEmitter(),
         events_config=EVENTS,
-        config={"testmode": True, "token": "XYZ", "url": "http://test"},
+        params={"testmode": True, "token": "XYZ", "url": "http://test"},
     )
     # leave testmode after construction to avoid the connection test,
     # but validate each SDS with the model instead of sending it

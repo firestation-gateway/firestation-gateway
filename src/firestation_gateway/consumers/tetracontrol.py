@@ -1,9 +1,16 @@
 import logging
-from typing import Any
+from typing import Any, Literal
 import requests
+from pydantic import Field, SecretStr
 from firestation_gateway import tetracontrol
 
-from firestation_gateway.plugin import Consumer
+from firestation_gateway.plugin import (
+    ActionParams,
+    Consumer,
+    DigitString,
+    Event,
+    PluginParams,
+)
 
 
 LOGGER = logging.getLogger(__name__)
@@ -32,23 +39,40 @@ sds_prototype = {
 class Tetracontrol(Consumer):
     type = "tetracontrol"
 
+    class Params(PluginParams):
+        url: str = Field(description="URL of the TETRAcontrol server")
+        token: SecretStr = Field(description="TETRAcontrol user key")
+        testmode: bool = Field(
+            default=False, description="Only log, do not send any SDS"
+        )
+
+    class Action(ActionParams):
+        type: Literal["callout", "normal"] = Field(
+            default="normal", description="Send as callout or normal SDS"
+        )
+        dest: DigitString = Field(description="Destination ISSI or GSSI")
+        text: str = Field(description="SDS text")
+        sub: str = Field(
+            default="",
+            description="Sub groups, prepended to the text (callout only)",
+        )
+
     def __init__(
         self,
         name: str,
-        emitter,
-        events_config,
-        config,
-    ):
-        super().__init__(name, emitter, events_config, config)
-        self.token = config.get("token")
-        self.url = config.get("url")
-        self.testmode = config.get("testmode", False)
+        emitter: Any,
+        events_config: Any,
+        params: Any,
+    ) -> None:
+        super().__init__(name, emitter, events_config, params)
+        self.params: Tetracontrol.Params
+        self.testmode = self.params.testmode
         if self.testmode:
             LOGGER.warning(
                 "Tetracontrol: Testmode enabled! No real alarm is sent."
             )
         self.tetracontrol = tetracontrol.TETRAcontrolClient(
-            self.url, self.token
+            self.params.url, self.params.token.get_secret_value()
         )
         # counter for all alarm events
         self.alarm_number = 1
@@ -57,45 +81,35 @@ class Tetracontrol(Consumer):
             # test connection to tetracontrol. TODO: remove later
             try:
                 r = self.tetracontrol.device_status()
-                print(r.text)
+                LOGGER.info(r.text)
             except requests.exceptions.ConnectionError as e:
                 LOGGER.error(e)
-                # LOG.exception(e)
             except requests.exceptions.HTTPError as e:
                 LOGGER.error(e)
             except requests.exceptions.InvalidURL as e:
                 LOGGER.error(e)
 
-    def handle_event(self, event_name: str, data: Any):
-        message = f"Event='{event_name}', data='{data}'"
-        LOGGER.debug(message)
+    def handle(self, event: Event, action: "Tetracontrol.Action") -> None:
+        if action.type == "callout":
+            sds = sds_callout_prototype.copy()
+            # only callout support CONum and sub
+            sds["CONum"] = self.alarm_number
+            text = action.sub
+            # wrap around to stay within the valid CONum range
+            self.alarm_number = self.alarm_number % CONUM_MAX + 1
+        else:
+            sds = sds_prototype.copy()
+            text = ""
 
-        evt_cfg = self.events_config.get(event_name)
-        if evt_cfg is not None:
-            if evt_cfg.get("enabled", True) is False:
-                return
-            # event is set within config
-            if evt_cfg.get("type") == "callout":
-                sds = sds_callout_prototype.copy()
-                # only callout support CONum and sub
-                sds["CONum"] = self.alarm_number
-                text = "".join(evt_cfg.get("sub", ""))
-                # wrap around to stay within the valid CONum range
-                self.alarm_number = self.alarm_number % CONUM_MAX + 1
-            else:
-                # default if not set
-                sds = sds_prototype.copy()
-                text = ""
+        sds["Text"] = text + action.text
+        sds["Ziel"] = action.dest
 
-            sds["Text"] = text + evt_cfg.get("text")
-            sds["Ziel"] = evt_cfg.get("dest")
-
-            LOGGER.info(sds)
-            if not self.testmode:
-                try:
-                    r = self.tetracontrol.sds(sds)
-                    LOGGER.info(r.text)
-                except requests.exceptions.ConnectionError as e:
-                    LOGGER.error(e)
-                except requests.exceptions.HTTPError as e:
-                    LOGGER.error(e)
+        LOGGER.info(sds)
+        if not self.testmode:
+            try:
+                r = self.tetracontrol.sds(sds)
+                LOGGER.info(r.text)
+            except requests.exceptions.ConnectionError as e:
+                LOGGER.error(e)
+            except requests.exceptions.HTTPError as e:
+                LOGGER.error(e)
