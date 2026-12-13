@@ -118,7 +118,7 @@ def test_connect_is_retried():
         None,
     ]
 
-    consumer.handle_event(Event("RWM", "alarm"), Connect.Action())
+    consumer.handle_event(Event("RWM", "alarm"), Connect.Action(keyword="F-RWM"))
 
     assert consumer.connectapi.send_operation.call_count == 2
 

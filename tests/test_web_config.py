@@ -225,6 +225,7 @@ def test_new_route(client, config_file):
             f"{prefix2}.params.enabled": "on",
             f"{prefix2}.params.keyword": "F-BMA",
             f"{prefix2}.params.address.zipcode": "01234",
+            f"{prefix2}.params.address.city": "Teststadt",
         },
     )
     assert response.status_code == 303, response.text
@@ -240,7 +241,10 @@ def test_new_route(client, config_file):
             },
             {
                 "consumer": "Connect",
-                "params": {"keyword": "F-BMA", "address": {"zipcode": "01234"}},
+                "params": {
+                    "keyword": "F-BMA",
+                    "address": {"zipcode": "01234", "city": "Teststadt"},
+                },
             },
         ],
     }

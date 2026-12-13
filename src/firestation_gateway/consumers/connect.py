@@ -1,9 +1,18 @@
 import copy
 import logging
 import datetime
-from typing import Any, Optional
+from typing import Annotated, Any, Optional
 import requests
-from pydantic import BaseModel, ConfigDict, Field, SecretStr
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    SecretStr,
+    StringConstraints,
+    ValidationInfo,
+    field_validator,
+)
+from pydantic_core import PydanticCustomError
 from firestation_gateway import connectapi
 
 from firestation_gateway.plugin import (
@@ -41,7 +50,22 @@ class Address(BaseModel):
     street: str = Field(default="", description="Street")
     housenumber: str = Field(default="", description="House number")
     zipcode: NumberText = Field(default="", description="Zip code")
-    city: str = Field(default="", description="City")
+    city: str = Field(
+        default="",
+        description="City, required if an address is given",
+        validate_default=True,
+    )
+
+    @field_validator("city")
+    @classmethod
+    def _city_required(cls, value: str, info: ValidationInfo) -> str:
+        # the API rejects an address without city, the alarm would be lost;
+        # info.data: the fields above (street, housenumber, zipcode)
+        if not value.strip() and any(info.data.values()):
+            raise PydanticCustomError(
+                "missing", "Field required if an address is given"
+            )
+        return value
 
 
 class Connect(Consumer):
@@ -59,9 +83,10 @@ class Connect(Consumer):
 
     class Action(ActionParams):
         ric: Optional[DigitString] = Field(default=None, description="RIC")
-        keyword: Optional[str] = Field(
-            default=None, description="Keyword, e.g. F-RWM"
-        )
+        # required by the API, the alarm would be lost without it
+        keyword: Annotated[
+            str, StringConstraints(strip_whitespace=True, min_length=1)
+        ] = Field(description="Keyword, e.g. F-RWM")
         facts: Optional[str] = Field(default=None, description="Facts")
         source: Optional[str] = Field(
             default=None, description="Source of the operation"

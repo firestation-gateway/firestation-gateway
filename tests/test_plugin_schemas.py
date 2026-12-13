@@ -38,12 +38,15 @@ def test_token_is_hidden():
 
 def test_connect_zipcode_and_housenumber():
     action = Connect.Action(
+        keyword="F-RWM",
         address={"housenumber": 12, "zipcode": "01234", "city": "Dresden"}
     )
     assert action.address.housenumber == "12"
     assert action.address.zipcode == "01234"
     with pytest.raises(ValidationError, match="put the value in quotes"):
-        Connect.Action(address={"zipcode": 1234})
+        Connect.Action(
+            keyword="F-RWM", address={"zipcode": 1234, "city": "Dresden"}
+        )
 
 
 def test_input_line_is_required():

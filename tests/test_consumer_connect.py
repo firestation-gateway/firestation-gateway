@@ -2,6 +2,7 @@ import copy
 from unittest import mock
 
 import pytest
+from pydantic import ValidationError
 
 from firestation_gateway.consumers import connect
 from firestation_gateway.consumers.connect import Connect
@@ -92,3 +93,29 @@ def test_configured_url_is_used():
         "https://example.org/interfaces/public/operation"
     )
     assert post.call_args.kwargs["headers"]["Authorization"] == "bearer ABC"
+
+
+def _errors(**params):
+    with pytest.raises(ValidationError) as e:
+        Connect.Action.model_validate(params)
+    return {".".join(map(str, err["loc"])) for err in e.value.errors()}
+
+
+@pytest.mark.parametrize("keyword", [{}, {"keyword": ""}, {"keyword": " "}])
+def test_keyword_is_required(keyword):
+    # the Connect API rejects an operation without keyword (HTTP 400)
+    assert _errors(ric="1111111", **keyword) == {"keyword"}
+
+
+@pytest.mark.parametrize("city", [{}, {"city": ""}, {"city": " "}])
+def test_city_is_required_with_an_address(city):
+    # the Connect API rejects an address without city (HTTP 400)
+    address = {"street": "Teststr.", **city}
+    assert _errors(keyword="F-RWM", address=address) == {"address.city"}
+
+
+def test_address_with_city_only():
+    action = Connect.Action.model_validate(
+        {"keyword": "F-RWM", "address": {"city": "Teststadt"}}
+    )
+    assert action.address.city == "Teststadt"

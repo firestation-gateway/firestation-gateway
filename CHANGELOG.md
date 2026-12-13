@@ -51,6 +51,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Plugin API: the producer event payload is an `Event` instance, consumers
     implement `handle(event, action)`.
   - Producer(genius, generic-input): `line` is required.
+  - Consumer(connect): `keyword` is required, and `city` if an address is
+    given. The Connect API rejects operations without them.
   - Plugin API: plugins override `setup()` instead of `__init__()`. Events
     are passed by a router instead of pyee (dependency removed).
   - The configuration is validated completely before start. All errors are
@@ -70,6 +72,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
   - IDs like `dest` (tetracontrol), `ric` and `zipcode` (connect) must be
     quoted, e.g. `dest: "0123456"`.
+  - Actions of connect need a `keyword`, and an address needs a `city`.
   - Unknown keys, unknown types and consumer events which no producer emits
     are errors now.
   - Run `firestation-gw --check-config --config config.yaml` after the update.
