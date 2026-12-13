@@ -8,6 +8,9 @@ from .base import BaseConsumerQueued
 
 LOGGER = logging.getLogger(__name__)
 
+# TETRAcontrol accepts CONum (incident number) only in range 1-250
+CONUM_MAX = 250
+
 sds_callout_prototype = {
     "Ziel": "",
     "Text": "",
@@ -76,7 +79,8 @@ class Tetracontrol(BaseConsumerQueued):
                 # only callout support CONum and sub
                 sds["CONum"] = self.alarm_number
                 text = "".join(evt_cfg.get("sub", ""))
-                self.alarm_number += 1
+                # wrap around to stay within the valid CONum range
+                self.alarm_number = self.alarm_number % CONUM_MAX + 1
             else:
                 # default if not set
                 sds = sds_prototype.copy()

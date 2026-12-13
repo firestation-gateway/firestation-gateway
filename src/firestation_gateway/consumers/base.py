@@ -1,6 +1,9 @@
+import logging
 import threading
 import queue
 from typing import Any
+
+LOGGER = logging.getLogger(__name__)
 
 
 class BaseConsumerQueued(threading.Thread):
@@ -25,7 +28,16 @@ class BaseConsumerQueued(threading.Thread):
         """Main loop handling all events from queue."""
         while self.running:
             event_name, data = self.event_queue.get()
-            self.handle_event(event_name, data)
+            try:
+                self.handle_event(event_name, data)
+            except Exception:  # pylint: disable=broad-exception-caught
+                # never let a single event terminate the consumer thread,
+                # otherwise all following events would be lost
+                LOGGER.exception(
+                    "%s: Error while handling event '%s'",
+                    self.name,
+                    event_name,
+                )
 
     def stop(self):
         """Stop running thread."""

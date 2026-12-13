@@ -1,3 +1,4 @@
+import copy
 import logging
 import datetime
 from typing import Any
@@ -55,7 +56,8 @@ class Connect(BaseConsumerQueued):
                 return
             # event is set within config
 
-            op = operation.copy()
+            # deep copy: the nested 'Address' dict is modified below
+            op = copy.deepcopy(operation)
             op["Start"] = datetime.datetime.now().isoformat()
             op["Ric"] = evt_cfg.get("ric")
             op["Keyword"] = evt_cfg.get("keyword")
