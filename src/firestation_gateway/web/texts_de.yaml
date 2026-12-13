@@ -89,7 +89,7 @@ consumers:
       testmode: "Einsatz nur ins Log schreiben, nicht senden."
       url: "Adresse der Connect-API."
     action:
-      ric: "RIC des Einsatzes (in Anführungszeichen)."
+      ric: "RIC des Einsatzes, z. B. `1234567` oder `1234567_12` (in Anführungszeichen)."
       keyword: "Einsatzstichwort, z. B. `F-RWM`."
       facts: "Sachverhalt."
       source: "Quelle des Einsatzes."

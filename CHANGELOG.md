@@ -73,7 +73,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Migration
 
   - IDs like `dest` (tetracontrol), `ric` and `zipcode` (connect) must be
-    quoted, e.g. `dest: "0123456"`.
+    quoted, e.g. `dest: "0123456"`. `ric` is free text like in the Connect
+    API, e.g. `ric: "1234567_12"`.
   - Actions of connect need a `keyword`, and an address needs a `city`.
   - Unknown keys, unknown types and consumer events which no producer emits
     are errors now.
