@@ -60,6 +60,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
   - Consumer(connect): The `url` parameter is used.
+  - Consumer(connect): No address is sent if none is configured, instead of
+    the placeholder address "Hauptstr. 112, Musterstadt".
   - Producer(generic-input): Bias `disable` is accepted.
   - Stop cleanly on SIGTERM. Queued events (e.g. an alarm right before a
     restart) are handled before stopping.
