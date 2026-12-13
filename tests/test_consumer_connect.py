@@ -32,7 +32,7 @@ def _create_consumer():
         name="Connect",
         emitter=EventEmitter(),
         events_config=EVENTS,
-        config={"testmode": False, "token": "ABC"},
+        params={"testmode": False, "token": "ABC"},
     )
     consumer.connectapi = mock.Mock()
     return consumer
@@ -57,3 +57,20 @@ def test_address_does_not_leak_into_next_event():
     op_b = consumer.connectapi.send_operation.call_args_list[1].args[0]
     assert op_a["Address"]["City"] == "Teststadt"
     assert op_b["Address"]["City"] != "Teststadt"
+
+
+def test_configured_url_is_used():
+    consumer = Connect(
+        name="Connect",
+        emitter=EventEmitter(),
+        events_config=EVENTS,
+        params={"token": "ABC", "url": "https://example.org/"},
+    )
+    with mock.patch("requests.post") as post:
+        post.return_value.status_code = 204
+        consumer.handle_event("A_alarm", {})
+
+    assert post.call_args.args[0] == (
+        "https://example.org/interfaces/public/operation"
+    )
+    assert post.call_args.kwargs["headers"]["Authorization"] == "bearer ABC"

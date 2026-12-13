@@ -1,9 +1,12 @@
-import threading
 import time
 import logging
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any
+
 from periphery import GPIO
+from pydantic import Field
+
+from firestation_gateway.plugin import PluginParams, Producer
 
 LOGGER = logging.getLogger(__name__)
 
@@ -16,37 +19,42 @@ class GeniusState:
     IDLE, ACTIVE, ALARM = range(3)
 
 
-class Genius(threading.Thread):
+class Genius(Producer):
+    type = "genius"
+    events = ("alarm", "selftest", "idle")
+
     STATE_IDLE, STATE_ACTIVE, STATE_ALARM = range(3)
+
+    class Params(PluginParams):
+        line: int = Field(
+            ge=-1,
+            description="GPIO line number. -1 simulates the input: active "
+            "while the file /tmp/firestation_gw_<name>_active exists.",
+        )
+        path: str = Field(
+            default="/dev/gpiochip0", description="GPIO chip device"
+        )
 
     def __init__(
         self,
         name: str,
         emitter: Any,
-        events_config: Dict[str, Dict[str, Any]],
-        config: Dict[str, Any],
+        events_config: Any,
+        params: Any,
     ) -> None:
-        super().__init__(name=name)
-        self.emitter = emitter
-        self.config = config
-        self.events_config = events_config
-        self.running = True
-
-        self.events: Dict[str, Any] = config.get("events", {})
-        try:
-            line = int(config.get("line", -1))
-        except ValueError:
-            line = -1
+        super().__init__(name, emitter, events_config, params)
+        self.params: Genius.Params
+        line = self.params.line
 
         if line >= 0:
-            chip_path = config.get("path", "/dev/gpiochip0")
-            self.pin_in = GPIO(chip_path, line, "in", inverted=True)
+            self.pin_in = GPIO(self.params.path, line, "in", inverted=True)
         else:
             self.pin_in = None
+            LOGGER.warning("%s: Input is simulated (line -1)", name)
         self._state = GeniusState.IDLE
         self._btn_counter = 0
         self._sampling_interval = TIMER_PERIOD
-        logging.info("Genius: line=%s", line)
+        LOGGER.info("%s: Genius line %s", name, line)
 
     def _read_input(self):
         if self.pin_in is not None:
@@ -71,19 +79,13 @@ class Genius(threading.Thread):
             # this is a selftest
             LOGGER.debug("EVT: Selftest")
 
-            self.emitter.emit(
-                self.name + "_selftest",
-                {"time": time.asctime(), "source": self.name},
-            )
+            self.emit("selftest")
 
         if pending == GeniusState.IDLE and self._state != GeniusState.IDLE:
             # transion from Any-State -> IDLE
             LOGGER.info("STATE: Idle")
             LOGGER.debug("EVT: Idle")
-            self.emitter.emit(
-                self.name + "_idle",
-                {"time": time.asctime(), "source": self.name},
-            )
+            self.emit("idle")
         elif (
             pending == GeniusState.ACTIVE and self._state != GeniusState.ACTIVE
         ):
@@ -93,10 +95,7 @@ class Genius(threading.Thread):
             # transion from Any-State -> ALARM
             LOGGER.info("STATE: Alarm")
             # sending event on state alarm
-            self.emitter.emit(
-                self.name + "_alarm",
-                {"time": time.asctime(), "source": self.name},
-            )
+            self.emit("alarm")
 
         if self._state != pending:
             LOGGER.debug("New state: %d -> %d", self._state, pending)
@@ -118,6 +117,3 @@ class Genius(threading.Thread):
             sleep_time = self._sampling_interval - elapsed
             if sleep_time > 0:
                 time.sleep(sleep_time)
-
-    def stop(self) -> None:
-        self.running = False

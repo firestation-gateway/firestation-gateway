@@ -1,11 +1,19 @@
 import copy
 import logging
 import datetime
-from typing import Any
+from typing import Any, Optional
 import requests
+from pydantic import BaseModel, ConfigDict, Field, SecretStr
 from firestation_gateway import connectapi
 
-from .base import BaseConsumerQueued
+from firestation_gateway.plugin import (
+    ActionParams,
+    Consumer,
+    DigitString,
+    Event,
+    NumberText,
+    PluginParams,
+)
 
 
 LOGGER = logging.getLogger(__name__)
@@ -29,57 +37,85 @@ operation = {
 }
 
 
-class Connect(BaseConsumerQueued):
+class Address(BaseModel):
+    model_config = ConfigDict(extra="forbid", coerce_numbers_to_str=True)
+
+    street: str = ""
+    housenumber: str = ""
+    zipcode: NumberText = ""
+    city: str = ""
+
+
+class Connect(Consumer):
+    type = "connect"
+
+    class Params(PluginParams):
+        token: SecretStr = Field(description="Connect API token")
+        testmode: bool = Field(
+            default=False, description="Only log, do not send any operation"
+        )
+        url: str = Field(
+            default="https://connectapi.feuersoftware.com",
+            description="URL of the Connect API",
+        )
+
+    class Action(ActionParams):
+        ric: Optional[DigitString] = Field(default=None, description="RIC")
+        keyword: Optional[str] = Field(
+            default=None, description="Keyword, e.g. F-RWM"
+        )
+        facts: Optional[str] = Field(default=None, description="Facts")
+        source: Optional[str] = Field(
+            default=None, description="Source of the operation"
+        )
+        address: Optional[Address] = Field(
+            default=None, description="Address of the operation"
+        )
+        properties: Optional[list[dict[str, Any]]] = Field(
+            default=None,
+            description="Additional properties, e.g. "
+            "[{Key: Achtung, Value: Text}]",
+        )
+
     def __init__(
         self,
         name: str,
-        emitter,
-        events_config,
-        config,
-    ):
-        super().__init__(name, emitter, events_config)
-        self.events_config = events_config
-        self.testmode = config.get("testmode", False)
+        emitter: Any,
+        events_config: Any,
+        params: Any,
+    ) -> None:
+        super().__init__(name, emitter, events_config, params)
+        self.params: Connect.Params
+        self.testmode = self.params.testmode
         if self.testmode:
             LOGGER.warning(
                 "ConnectApi: Testmode enabled! No real alarm is sent."
             )
-        self.connectapi = connectapi.ConnectApiClient(config.get("token"))
+        self.connectapi = connectapi.ConnectApiClient(
+            self.params.token.get_secret_value(), self.params.url
+        )
 
-    def handle_event(self, event_name: str, data: Any):
-        message = f"Event='{event_name}', data='{data}'"
-        LOGGER.debug(message)
+    def handle(self, event: Event, action: "Connect.Action") -> None:
+        # deep copy: the nested 'Address' dict is modified below
+        op = copy.deepcopy(operation)
+        op["Start"] = datetime.datetime.now().isoformat()
+        op["Ric"] = action.ric
+        op["Keyword"] = action.keyword
+        op["Facts"] = action.facts
+        op["Source"] = action.source
+        if action.address:
+            op["Address"]["Street"] = action.address.street
+            op["Address"]["HouseNumber"] = action.address.housenumber
+            op["Address"]["ZipCode"] = action.address.zipcode
+            op["Address"]["City"] = action.address.city
+        if action.properties:
+            op["Properties"] = action.properties
 
-        evt_cfg = self.events_config.get(event_name)
-        if evt_cfg is not None:
-            if evt_cfg.get("enabled", True) is False:
-                return
-            # event is set within config
-
-            # deep copy: the nested 'Address' dict is modified below
-            op = copy.deepcopy(operation)
-            op["Start"] = datetime.datetime.now().isoformat()
-            op["Ric"] = evt_cfg.get("ric")
-            op["Keyword"] = evt_cfg.get("keyword")
-            op["Facts"] = evt_cfg.get("facts")
-            op["Source"] = evt_cfg.get("source")
-            if evt_cfg.get("address", False):
-                op["Address"]["Street"] = evt_cfg["address"].get("street", "")
-                op["Address"]["HouseNumber"] = evt_cfg["address"].get(
-                    "housenumber", ""
-                )
-                op["Address"]["ZipCode"] = evt_cfg["address"].get(
-                    "zipcode", ""
-                )
-                op["Address"]["City"] = evt_cfg["address"].get("city", "")
-            if evt_cfg.get("properties", False):
-                op["Properties"] = evt_cfg["properties"]
-
-            LOGGER.info(op)
-            if not self.testmode:
-                try:
-                    self.connectapi.send_operation(op)
-                except requests.exceptions.ConnectionError as e:
-                    LOGGER.error(e)
-                except requests.exceptions.HTTPError as e:
-                    LOGGER.error(e)
+        LOGGER.info(op)
+        if not self.testmode:
+            try:
+                self.connectapi.send_operation(op)
+            except requests.exceptions.ConnectionError as e:
+                LOGGER.error(e)
+            except requests.exceptions.HTTPError as e:
+                LOGGER.error(e)

@@ -1,102 +1,73 @@
 import logging
 from typing import Any
-from .base import BaseConsumerQueued
+
 from periphery import GPIO
+from pydantic import Field
+
+from firestation_gateway.plugin import (
+    ActionParams,
+    Consumer,
+    Event,
+    PluginParams,
+)
 
 LOGGER = logging.getLogger(__name__)
 
 
-def _cfg_to_bool(value):
-    # False:
-    #  - value == 0, "0", "False", False
-    # All other => True
-    if isinstance(value, bool):
-        return value
+class GenericPrintout(Consumer):
+    type = "generic-printout"
 
-    # check for 0 or "0"
-    try:
-        return bool(int(value))
-    except ValueError:
-        # value is not integer
-        pass
-
-    if isinstance(value, str):
-        if value == "False":
-            return False
-
-    return True
-
-
-class GenericPrintout(BaseConsumerQueued):
     def __init__(
         self,
         name: str,
-        emitter,
-        events_config,
-        config,
-    ):
-        super().__init__(name, emitter, events_config)
-        self.events_config = events_config
-        _ = config
+        emitter: Any,
+        events_config: Any,
+        params: Any,
+    ) -> None:
+        super().__init__(name, emitter, events_config, params)
         LOGGER.info("%s: activated", name)
         LOGGER.debug(self.events_config)
 
-    def handle_event(self, event_name: str, data: Any):
-        message = f"Event='{event_name}', data='{data}'"
-        LOGGER.debug(message)
-
-        evt_cfg = self.events_config.get(event_name, -1)
-        if evt_cfg is not -1:
-            if isinstance(evt_cfg, dict):
-                if evt_cfg.get("enabled", True) is False:
-                    LOGGER.info("Event '%s' disabled", event_name)
-                    return
-            LOGGER.info(message)
+    def handle(self, event: Event, action: ActionParams) -> None:
+        LOGGER.info("%s: %s", self.name, event)
 
 
-class GenericOutput(BaseConsumerQueued):
+class GenericOutput(Consumer):
+    type = "generic-output"
+
+    class Params(PluginParams):
+        line: int = Field(ge=0, description="GPIO line number")
+        path: str = Field(
+            default="/dev/gpiochip0", description="GPIO chip device"
+        )
+        default_value: bool = Field(
+            default=False, description="Output value at start"
+        )
+
+    class Action(ActionParams):
+        value: bool = Field(
+            default=False, description="Output value on this event"
+        )
+
     def __init__(
         self,
         name: str,
-        emitter,
-        events_config,
-        config,
-    ):
-        super().__init__(name, emitter, events_config)
-        self.events_config = events_config
-        _ = config
-        try:
-            line = int(config["line"])
-        except KeyError as e:
-            raise ValueError("line: No 'line' parameter set!") from e
-        except ValueError as e:
-            raise ValueError(
-                f"line: Invalid value ('{config['line']}')."
-            ) from e
-
-        chip_path = config.get("path", "/dev/gpiochip0")
-        self.pin_out = GPIO(chip_path, line, "out")
-
-        out_value = bool(config.get("default_value", False))
-        self.pin_out.write(out_value)
+        emitter: Any,
+        events_config: Any,
+        params: Any,
+    ) -> None:
+        super().__init__(name, emitter, events_config, params)
+        self.params: GenericOutput.Params
+        self.pin_out = GPIO(self.params.path, self.params.line, "out")
+        self.pin_out.write(self.params.default_value)
         LOGGER.info(
             "%s: Output %s line %s (default value %s)",
             name,
-            chip_path,
-            line,
-            out_value,
+            self.params.path,
+            self.params.line,
+            self.params.default_value,
         )
 
-    def handle_event(self, event_name: str, data: Any):
-        message = f"Event='{event_name}', data='{data}'"
-        LOGGER.debug(message)
-
-        evt_cfg = self.events_config.get(event_name, -1)
-        if evt_cfg is not -1:
-            if isinstance(evt_cfg, dict):
-                if evt_cfg.get("enabled", True) is False:
-                    LOGGER.info("Event '%s' disabled", event_name)
-                    return
-                LOGGER.info(message)
-                val = bool(evt_cfg.get("value", False))
-                self.pin_out.write(val)
+    def handle(self, event: Event, action: "GenericOutput.Action") -> None:
+        LOGGER.info("%s: %s -> value %s", self.name, event, action.value)
+        self.pin_out.write(action.value)
