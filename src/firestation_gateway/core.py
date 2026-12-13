@@ -1,22 +1,18 @@
+import json
 import logging
 import sys
 import time
 from pathlib import Path
 
 import click
-import yaml
 from pyee import EventEmitter
 
 import firestation_gateway
 
+from . import config as gw_config
 from . import registry
 
 CONFIG_EXAMPLE_FILE = "config.example.yaml"
-
-
-def load_config(path):
-    with open(path, "r", encoding="utf-8") as f:
-        return yaml.safe_load(f)
 
 
 def setup_logging(level=logging.INFO):
@@ -24,41 +20,6 @@ def setup_logging(level=logging.INFO):
         level=level,
         format="%(asctime)s [%(levelname)s|%(threadName)s] %(message)s",
     )
-
-
-def consumer_setup(config, emitter):
-    consumers = []
-    for consumer_cfg in config["consumers"]:
-        cls = registry.consumers.get(consumer_cfg["type"])
-        if not cls:
-            logging.warning("Consumer '%s' not exists.", consumer_cfg["type"])
-            continue
-
-        consumer = cls(
-            name=consumer_cfg["name"],
-            emitter=emitter,
-            events_config=consumer_cfg["events"],
-            params=consumer_cfg["params"],
-        )
-        consumers.append(consumer)
-    return consumers
-
-
-def producer_setup(config, emitter):
-    producers = []
-    for producer_cfg in config["producers"]:
-        cls = registry.producers.get(producer_cfg["type"])
-        if not cls:
-            logging.warning("Producer '%s' not exists.", producer_cfg["type"])
-            continue
-        producer = cls(
-            name=producer_cfg["name"],
-            emitter=emitter,
-            events_config=producer_cfg["events"],
-            params=producer_cfg["params"],
-        )
-        producers.append(producer)
-    return producers
 
 
 @click.command()
@@ -71,7 +32,18 @@ def producer_setup(config, emitter):
     help="Output a example configuration file",
     is_flag=True,
 )
-def main(config, generate_config):
+@click.option(
+    "--check-config",
+    help="Validate the configuration file and exit",
+    is_flag=True,
+)
+@click.option(
+    "--schema",
+    "print_schema",
+    help="Output the JSON schema of all plugin types",
+    is_flag=True,
+)
+def main(config, generate_config, check_config, print_schema):
     if generate_config:
         # Output config example and exits
         script_path = Path(__file__)
@@ -81,21 +53,36 @@ def main(config, generate_config):
             print(f.read())
         sys.exit(0)
 
-    setup_logging()
-    if Path(config).is_file():
-        config_dict = load_config(config)
-    else:
-        logging.error("config file: '%s' not exists!", config)
-        sys.exit(1)
+    if print_schema:
+        click.echo(json.dumps(registry.schema(), indent=2))
+        sys.exit(0)
 
+    if check_config:
+        try:
+            gw_config.load(config)
+        except gw_config.ConfigError as e:
+            for error in e.errors:
+                click.echo(error, err=True)
+            sys.exit(1)
+        click.echo(f"{config}: OK")
+        sys.exit(0)
+
+    setup_logging()
     logging.info(
         "Start Firestation-Gateway v%s", firestation_gateway.__version__
     )
     logging.debug("Use config: %s", config)
-    emitter = EventEmitter()
+    try:
+        gw_cfg = gw_config.load(config)
+    except gw_config.ConfigError as e:
+        logging.error("Invalid configuration '%s':", config)
+        for error in e.errors:
+            logging.error("  %s", error)
+        sys.exit(1)
 
-    consumers = consumer_setup(config_dict, emitter)
-    producers = producer_setup(config_dict, emitter)
+    emitter = EventEmitter()
+    consumers = [spec.create(emitter) for spec in gw_cfg.consumers]
+    producers = [spec.create(emitter) for spec in gw_cfg.producers]
 
     # Start Threads
     for p in producers:

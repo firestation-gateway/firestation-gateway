@@ -19,6 +19,24 @@ Cosumer:
 
 
 
+## Configuration
+
+Output an example configuration:
+
+```sh
+firestation-gw --generate-config > config.yaml
+```
+
+Validate a configuration without starting the gateway. All errors are
+reported with their location:
+
+```sh
+firestation-gw --check-config --config config.yaml
+```
+
+The JSON schema of all plugin types (events, parameters, descriptions)
+can be printed with `firestation-gw --schema`.
+
 ## Plugins
 
 Additional producer and consumer types can be provided by other Python
@@ -36,3 +54,41 @@ my-output = "my_package.my_module:MyOutput"
 ```
 
 Built-in types cannot be replaced by a plugin.
+
+Parameters are described with pydantic models. `Params` holds the
+parameters of a plugin instance (`params` in the configuration),
+`Action` the parameters per event of a consumer (`events`):
+
+```python
+from pydantic import Field
+
+from firestation_gateway.plugin import (
+    ActionParams, Consumer, DigitString, Event, PluginParams, Producer,
+)
+
+
+class MyInput(Producer):
+    type = "my-input"
+    events = ("alarm", "idle")
+
+    class Params(PluginParams):
+        line: int = Field(ge=0, description="GPIO line number")
+
+    def run(self):
+        while self.running:
+            ...
+            self.emit("alarm")
+
+
+class MyOutput(Consumer):
+    type = "my-output"
+
+    class Params(PluginParams):
+        url: str = Field(description="Server URL")
+
+    class Action(ActionParams):
+        dest: DigitString = Field(description="Destination")
+
+    def handle(self, event: Event, action: "MyOutput.Action") -> None:
+        ...
+```

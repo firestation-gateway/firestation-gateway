@@ -38,6 +38,11 @@ producers:
 # Event names consist of the producer name and the producer's event.
 # Example: producer type 'generic-input', name: "Input_BMA"
 #           event => Input_BMA_alarm
+#
+# IDs like ISSI/GSSI ('dest'), RIC and zip codes must be quoted, otherwise
+# YAML reads them as numbers and drops leading zeros ("0123" vs. 0123 = 83).
+#
+# Validate this file with: firestation-gw --check-config --config <file>
 consumers:
   - name: Tetracontrol
     type: tetracontrol
