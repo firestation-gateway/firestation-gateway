@@ -22,6 +22,11 @@ Cosumer:
 
 ## Configuration
 
+All parameters are described in the configuration documentation (German):
+[docs/configuration.md](docs/configuration.md). It is generated from the
+parameter schemas with `make doc`, the texts are in
+`tools/config_doc_de.yaml`.
+
 Output an example configuration:
 
 ```sh

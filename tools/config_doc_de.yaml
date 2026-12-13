@@ -1,0 +1,136 @@
+# German texts for the generated configuration documentation
+# (docs/configuration.md). Generate with: make doc
+#
+# Every type, event and parameter of the built-in plugins needs a text,
+# otherwise the test tests/test_config_doc.py fails.
+# Nested parameters are written with a dot, e.g. "address.city".
+# Parameters listed in 'common' apply to all types, unless a type
+# defines its own text.
+
+common:
+  params:
+    retries: >-
+      Anzahl der Wiederholungen nach einem vorübergehenden Fehler
+      (Verbindungsfehler, Zeitüberschreitung, Serverfehler HTTP 5xx/429).
+      Andere Fehler, z. B. ein falsches Token, werden nicht wiederholt.
+    retry_delay: >-
+      Wartezeit in s vor der ersten Wiederholung. Sie verdoppelt sich mit
+      jeder weiteren Wiederholung (höchstens 60 s).
+  action:
+    enabled: "Aktion ist aktiv. Mit `false` wird nur diese Aktion übersprungen."
+
+producers:
+  generic-input:
+    description: >-
+      Erkennt ein Ereignis an einem GPIO-Eingang, z. B. den Alarmkontakt
+      einer Brandmeldeanlage. Der Eingang wird alle 100 ms abgefragt.
+    events:
+      alarm: >-
+        Eingang ist länger als `time_debounce` + `time_alarm` aktiv.
+      idle: >-
+        Eingang ist wieder inaktiv (nach mindestens `time_debounce` aktiv).
+    params:
+      line: >-
+        Nummer der GPIO-Leitung. `-1` simuliert den Eingang: aktiv, solange
+        die Datei `/tmp/firestation_gw_<name>_active` existiert (Name in
+        Kleinbuchstaben).
+      path: "GPIO-Chip (Gerätedatei)."
+      bias: >-
+        Interner Widerstand der GPIO-Leitung: `pull_up`, `pull_down`,
+        `disable` (keiner) oder `default` (unverändert).
+      active_low: "Eingang ist bei Low-Pegel aktiv."
+      time_debounce: "Entprellzeit in ms."
+      time_alarm: >-
+        Zeit in ms, die der Eingang zusätzlich zur Entprellzeit aktiv sein
+        muss, bis `alarm` gemeldet wird.
+
+  genius:
+    description: >-
+      Funkhandtaster Genius (Rauchwarnmelder). Wie `generic-input`, erkennt
+      aber zusätzlich den Selbsttest: Ein kurzes Signal (1 bis 9 s) ist ein
+      Selbsttest, ein langes Signal (über 9 s) ein Alarm.
+    events:
+      alarm: "Signal länger als 9 s aktiv."
+      selftest: "Signal zwischen 1 und 9 s aktiv (Selbsttest)."
+      idle: "Signal wieder inaktiv (nach Selbsttest oder Alarm)."
+    params:
+      line: >-
+        Nummer der GPIO-Leitung. `-1` simuliert den Eingang: aktiv, solange
+        die Datei `/tmp/firestation_gw_<name>_active` existiert (Name in
+        Kleinbuchstaben).
+      path: "GPIO-Chip (Gerätedatei)."
+
+  schedule:
+    description: >-
+      Meldet zu festen Uhrzeiten das Ereignis `trigger`, z. B. für einen
+      wöchentlichen Probealarm. Jede Uhrzeit wird höchstens einmal pro Tag
+      ausgelöst; eine wegen eines Neustarts verpasste Uhrzeit wird nicht
+      nachgeholt. Die Zeit kommt von der Systemuhr (Warnung im Log, wenn
+      sie nicht synchronisiert ist).
+    events:
+      trigger: "Eine der Uhrzeiten ist erreicht (an einem der Wochentage)."
+    params:
+      at: >-
+        Uhrzeiten im Format HH:MM, z. B. `["19:00"]` oder
+        `["07:30", "19:00"]`.
+      weekdays: >-
+        Wochentage: `mo`, `di`, `mi`, `do`, `fr`, `sa`, `so`.
+        Standard: alle Tage.
+
+consumers:
+  connect:
+    description: >-
+      Legt über die Connect-API von Feuersoftware einen neuen Einsatz an.
+    params:
+      token: >-
+        API-Token der Connect-Schnittstelle. Am besten in `secrets.yaml`
+        ablegen.
+      testmode: "Einsatz nur ins Log schreiben, nicht senden."
+      url: "Adresse der Connect-API."
+    action:
+      ric: "RIC des Einsatzes (in Anführungszeichen)."
+      keyword: "Einsatzstichwort, z. B. `F-RWM`."
+      facts: "Sachverhalt."
+      source: "Quelle des Einsatzes."
+      address: "Einsatzadresse."
+      address.street: "Straße."
+      address.housenumber: "Hausnummer."
+      address.zipcode: "Postleitzahl (in Anführungszeichen)."
+      address.city: "Ort."
+      properties: >-
+        Zusätzliche Eigenschaften des Einsatzes als Liste,
+        z. B. `[{Key: Achtung, Value: Text}]`.
+
+  generic-output:
+    description: >-
+      Schaltet einen GPIO-Ausgang, z. B. um den Alarmeingang eines anderen
+      Systems anzusteuern.
+    params:
+      line: "Nummer der GPIO-Leitung."
+      path: "GPIO-Chip (Gerätedatei)."
+      default_value: "Wert des Ausgangs beim Start."
+    action:
+      value: "Wert, auf den der Ausgang bei diesem Ereignis geschaltet wird."
+
+  generic-printout:
+    description: >-
+      Schreibt das Ereignis nur ins Log. Gut geeignet, um Routen zu testen,
+      ohne das Debug-Log einzuschalten.
+    params: {}
+    action: {}
+
+  tetracontrol:
+    description: "Sendet eine SDS über einen TETRAcontrol-Server."
+    params:
+      url: "Adresse des TETRAcontrol-Servers, z. B. `http://192.168.1.10`."
+      token: >-
+        Benutzerschlüssel (userkey) des TETRAcontrol-Servers. Am besten in
+        `secrets.yaml` ablegen.
+      testmode: "SDS nur ins Log schreiben, nicht senden."
+    action:
+      type: >-
+        `callout`: Alarmierung (CallOut) mit fortlaufender Vorfallnummer.
+        `normal`: normale SDS.
+      dest: "Ziel-ISSI oder -GSSI (nur Ziffern, in Anführungszeichen)."
+      text: "Text der SDS."
+      sub: "Subgruppen, werden dem Text vorangestellt (nur bei `callout`)."

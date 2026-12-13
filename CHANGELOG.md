@@ -32,6 +32,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     new option `--status-file`.
   - Producer(schedule): New producer type for events at fixed times (e.g. a
     weekly test alarm).
+  - Configuration documentation (German) in `docs/configuration.md`,
+    generated with `make doc`.
 
 ### Changed
 

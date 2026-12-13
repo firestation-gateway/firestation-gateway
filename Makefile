@@ -29,6 +29,9 @@ run: venv
 run-test: venv
 	$(Q)$(PYTHON) -m pytest -vvs
 
+doc: venv
+	$(Q)$(PYTHON) tools/gen_config_doc.py
+
 run-lint: run-pylint run-ruff
 
 run-pylint: venv
@@ -59,4 +62,4 @@ clean:
 	rm -rf dist
 	rm -rf .ruff_cache
 
-.PHONY: all venv run clean distclean run-test setup
+.PHONY: all venv run clean distclean run-test setup doc
