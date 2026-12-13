@@ -13,12 +13,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Plugin base classes (`Producer`, `Consumer`, `Event`) and support for
     external plugins via entry points.
   - Plugin parameters are described by schemas (`Params`, `Action`).
+  - Configuration format version 2: a new `routes` section connects events
+    of producers with actions of consumers. An event can trigger any number
+    of actions, also several of the same consumer.
+  - Secrets (e.g. tokens) can be stored in `secrets.yaml` and referenced with
+    `!secret <name>`. New option `--secrets`.
+  - New option `--migrate-config` to convert a configuration to version 2.
+  - New option `--check-config` to validate a configuration file.
+  - New option `--schema` to output the JSON schema of all plugin types.
 
 ### Changed
 
   - Plugin API: the producer event payload is an `Event` instance, consumers
     implement `handle(event, action)`.
   - Producer(genius, generic-input): `line` is required.
+  - Plugin API: plugins override `setup()` instead of `__init__()`. Events
+    are passed by a router instead of pyee (dependency removed).
+  - The configuration is validated completely before start. All errors are
+    reported with their location; the gateway does not start with an
+    invalid configuration.
 
 ### Fixed
 
@@ -29,6 +42,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
   - IDs like `dest` (tetracontrol), `ric` and `zipcode` (connect) must be
     quoted, e.g. `dest: "0123456"`.
+  - Unknown keys, unknown types and consumer events which no producer emits
+    are errors now.
+  - Run `firestation-gw --check-config --config config.yaml` after the update.
+  - Configurations of version 1 are still loaded. Convert them with
+    `firestation-gw --migrate-config --config config.yaml`.
 
 ## [1.0.1] - 2026-12-13
 

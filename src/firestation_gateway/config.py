@@ -28,7 +28,10 @@ next to the configuration and referenced with the tag '!secret':
 """
 
 import dataclasses
+import os
+import shutil
 import stat
+import tempfile
 from pathlib import Path
 from typing import Any, Literal, Optional, Union
 
@@ -59,14 +62,61 @@ class SecretRef:
     name: str
 
 
-class _ConfigLoader(yaml.SafeLoader):  # pylint: disable=too-many-ancestors
+class ConfigLoader(yaml.SafeLoader):  # pylint: disable=too-many-ancestors
     """YAML loader supporting the '!secret' tag."""
 
 
-_ConfigLoader.add_constructor(
+ConfigLoader.add_constructor(
     "!secret",
     lambda loader, node: SecretRef(loader.construct_scalar(node)),
 )
+
+
+class ConfigDumper(yaml.SafeDumper):  # pylint: disable=too-many-ancestors
+    """YAML dumper writing SecretRef as '!secret' tag."""
+
+    def choose_scalar_style(self):
+        # write "!secret name" instead of "!secret 'name'"
+        if self.event.tag == "!secret":
+            if self.analysis is None:
+                self.analysis = self.analyze_scalar(self.event.value)
+            if not self.flow_level and self.analysis.allow_block_plain:
+                return ""
+        return super().choose_scalar_style()
+
+
+ConfigDumper.add_representer(
+    SecretRef,
+    lambda dumper, ref: dumper.represent_scalar("!secret", ref.name),
+)
+
+
+def dump_yaml(data: Any) -> str:
+    """Dump a configuration as YAML, with '!secret' references."""
+    return yaml.dump(
+        data, Dumper=ConfigDumper, sort_keys=False, allow_unicode=True
+    )
+
+
+def write_file(path: Path, text: str, like: Optional[Path]) -> None:
+    """Write a file atomically.
+
+    The mode and owner are taken from 'like' (if given), otherwise the
+    file is only readable by the owner.
+    """
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(text)
+        if like is not None and like.exists():
+            shutil.copymode(like, tmp)
+            st = like.stat()
+            if hasattr(os, "chown") and os.geteuid() == 0:
+                os.chown(tmp, st.st_uid, st.st_gid)
+        os.replace(tmp, path)
+    except BaseException:
+        os.unlink(tmp)
+        raise
 
 
 class _Model(BaseModel):
@@ -402,7 +452,7 @@ def validate(
     )
 
 
-def _read_yaml(path: Path, loader: type = yaml.SafeLoader) -> Any:
+def read_yaml(path: Path, loader: type = yaml.SafeLoader) -> Any:
     try:
         with open(path, "r", encoding="utf-8") as f:
             # loader is yaml.SafeLoader or derived from it
@@ -415,7 +465,7 @@ def _read_yaml(path: Path, loader: type = yaml.SafeLoader) -> Any:
 
 def load_secrets(path: Path) -> tuple[dict[str, Any], list[str]]:
     """Load a secrets file. Returns the secrets and warnings."""
-    secrets = _read_yaml(path) or {}
+    secrets = read_yaml(path) or {}
     if not isinstance(secrets, dict) or not all(
         isinstance(key, str) and not isinstance(value, (dict, list))
         for key, value in secrets.items()
@@ -443,7 +493,7 @@ def load(
     Raises ConfigError if a file cannot be read or is invalid.
     """
     path = Path(path)
-    raw = _read_yaml(path, _ConfigLoader)
+    raw = read_yaml(path, ConfigLoader)
 
     if secrets_path is None:
         secrets_path = path.parent / SECRETS_FILE

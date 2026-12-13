@@ -9,6 +9,7 @@ import click
 import firestation_gateway
 
 from . import config as gw_config
+from . import migrate
 from . import registry
 from .router import Router
 
@@ -44,12 +45,24 @@ def setup_logging(level=logging.INFO):
     is_flag=True,
 )
 @click.option(
+    "--migrate-config",
+    help="Convert the configuration file to the current version and exit",
+    is_flag=True,
+)
+@click.option(
     "--schema",
     "print_schema",
     help="Output the JSON schema of all plugin types",
     is_flag=True,
 )
-def main(config, secrets, generate_config, check_config, print_schema):
+def main(  # pylint: disable=too-many-arguments,too-many-positional-arguments
+    config,
+    secrets,
+    generate_config,
+    check_config,
+    migrate_config,
+    print_schema,
+):
     if generate_config:
         # Output config example and exits
         script_path = Path(__file__)
@@ -61,6 +74,18 @@ def main(config, secrets, generate_config, check_config, print_schema):
 
     if print_schema:
         click.echo(json.dumps(registry.schema(), indent=2))
+        sys.exit(0)
+
+    if migrate_config:
+        try:
+            messages = migrate.migrate(config, secrets)
+        except gw_config.ConfigError as e:
+            click.echo(f"{config}: invalid, fix the errors first:", err=True)
+            for error in e.errors:
+                click.echo(f"  {error}", err=True)
+            sys.exit(1)
+        for message in messages:
+            click.echo(message)
         sys.exit(0)
 
     if check_config:
@@ -92,11 +117,10 @@ def main(config, secrets, generate_config, check_config, print_schema):
 
     if gw_cfg.version < gw_config.CONFIG_VERSION:
         logging.warning(
-            "Configuration format v%d is deprecated, please convert '%s' "
-            "to version %d.",
+            "Configuration format v%d is deprecated, convert it with: "
+            "firestation-gw --migrate-config --config %s",
             gw_cfg.version,
             config,
-            gw_config.CONFIG_VERSION,
         )
 
     consumers = [spec.create() for spec in gw_cfg.consumers]
