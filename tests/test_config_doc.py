@@ -23,6 +23,15 @@ def test_doc_is_up_to_date(gen):
     assert gen.generate() == gen.DOC_FILE.read_text(encoding="utf-8")
 
 
+def test_help_page_is_up_to_date(gen):
+    pytest.importorskip("markdown")
+    # on failure: run 'make doc' and commit web/help/configuration.html
+    html = gen.render_html(gen.generate())
+    assert html == gen.HELP_FILE.read_text(encoding="utf-8")
+    assert 'id="empfänger-typen"' in html
+    assert "<table>" in html
+
+
 def test_missing_text_is_detected(gen, tmp_path, monkeypatch):
     texts = yaml.safe_load(gen.TEXTS_FILE.read_text(encoding="utf-8"))
     del texts["consumers"]["tetracontrol"]["action"]["dest"]

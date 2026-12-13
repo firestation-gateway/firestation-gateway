@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="htmx-config" content='{"includeIndicatorStyles": false}'>
+  <title>{% block title %}Firestation Gateway{% endblock %}</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/{{ htmx_file }}" defer></script>
+</head>
+<body>
+  <header>
+    <span class="brand">Firestation Gateway</span>
+    {% if page != "login" %}
+    <nav>
+      <a href="/" {% if page == "status" %}aria-current="page"{% endif %}>Status</a>
+      <a href="/config" {% if page in ("config", "plugin_form", "route_form", "plugin_type", "backups") %}aria-current="page"{% endif %}>Konfiguration</a>
+      <a href="/secrets" {% if page == "secrets" %}aria-current="page"{% endif %}>Zugangsdaten</a>
+      <a href="/log" {% if page == "log" %}aria-current="page"{% endif %}>Log</a>
+      <a href="/help" {% if page == "help" %}aria-current="page"{% endif %}>Hilfe</a>
+      <a href="/password" {% if page == "password" %}aria-current="page"{% endif %}>Passwort</a>
+      <form method="post" action="/logout" class="inline">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button type="submit" class="link">Abmelden</button>
+      </form>
+    </nav>
+    {% endif %}
+  </header>
+  <main>
+    {% if service.stopped and page not in ("status", "_status", "service_stop") %}
+    <p class="banner error">
+      <strong>Das Gateway ist {{ "ausgefallen" if service.active == "failed" else "gestoppt" }}.</strong>
+      Alarme werden nicht weitergeleitet. <a href="/">Zum Status</a>
+    </p>
+    {% endif %}
+    {% block content %}{% endblock %}
+  </main>
+  <footer>Firestation Gateway {{ version }}</footer>
+</body>
+</html>

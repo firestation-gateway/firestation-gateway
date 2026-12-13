@@ -1,0 +1,16 @@
+{% from "_fields.html" import render_field %}
+<fieldset class="action">
+  <div class="card-head">
+    <div class="field">
+      <label for="{{ action.prefix }}.consumer">Empfänger</label>
+      <select id="{{ action.prefix }}.consumer" name="{{ action.prefix }}.consumer"
+              hx-get="/config/routes/action?prefix={{ action.prefix }}" hx-include="this"
+              hx-target="closest fieldset" hx-swap="outerHTML">
+        {% for name in consumers %}<option value="{{ name }}" {% if name == action.consumer %}selected{% endif %}>{{ name }}</option>{% endfor %}
+        {% if action.consumer not in consumers %}<option value="{{ action.consumer }}" selected>{{ action.consumer }} (unbekannt)</option>{% endif %}
+      </select>
+    </div>
+    <button type="button" class="link danger" hx-get="/config/routes/remove" hx-target="closest fieldset" hx-swap="outerHTML">Aktion entfernen</button>
+  </div>
+  {% for field in action.fields %}{{ render_field(field, []) }}{% endfor %}
+</fieldset>

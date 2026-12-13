@@ -25,7 +25,7 @@ Cosumer:
 All parameters are described in the configuration documentation (German):
 [docs/configuration.md](docs/configuration.md). It is generated from the
 parameter schemas with `make doc`, the texts are in
-`tools/config_doc_de.yaml`.
+`src/firestation_gateway/web/texts_de.yaml`.
 
 Output an example configuration:
 
@@ -84,6 +84,29 @@ of the original file and moves the tokens to the secrets file:
 ```sh
 firestation-gw --migrate-config --config config.yaml
 ```
+
+## Web front-end
+
+An optional web front-end shows the status of the gateway and its log,
+and edits the configuration and secrets (with forms generated from the
+parameter schemas, so plugins get their forms automatically).
+It runs as a separate process, so a problem in the front-end does not
+affect the alarm handling:
+
+```sh
+pip install firestation-gateway[web]
+firestation-gw-web --config config.yaml --set-password
+firestation-gw-web --config config.yaml
+```
+
+The front-end uses HTTPS (port 8080). Without `--cert`/`--key` a
+self-signed certificate is created on the first start (`web-cert.pem`,
+`web-key.pem` next to the configuration; requires `openssl`), so the
+browser shows a warning once. Plain HTTP only with `--http` (testing).
+
+The password is stored as scrypt hash in `web.yaml` next to the
+configuration. Reading the log requires membership in the group
+`systemd-journal`.
 
 ## Plugins
 

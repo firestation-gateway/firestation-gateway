@@ -1,0 +1,159 @@
+{# Status of the gateway, reloaded every few seconds (htmx) #}
+{% set testmode = status.get("consumers", []) | selectattr("testmode") | map(attribute="name") | list %}
+{% if service.stopped %}
+<p class="banner error">
+  <strong>Das Gateway ist {{ "ausgefallen" if service.active == "failed" else "gestoppt" }}.</strong>
+  Alarme werden nicht weitergeleitet.
+</p>
+{% elif service.busy %}
+<p class="banner warn"><strong>
+  {%- if service.active == "activating" %}Das Gateway wird gestartet…
+  {%- elif service.active == "deactivating" %}Das Gateway wird gestoppt…
+  {%- else %}Die Konfiguration wird neu geladen…{% endif -%}
+</strong></p>
+{% elif not status.running %}
+<p class="banner error">
+  <strong>Das Gateway läuft nicht.</strong>
+  {% if status.get("state") %}
+    Letzter Zustand: {{ status.state }} ({{ status.updated | time }}).
+  {% else %}
+    Keine Statusdatei gefunden.
+  {% endif %}
+  Alarme werden nicht weitergeleitet.
+</p>
+{% elif not status.healthy %}
+<p class="banner error">
+  <strong>Störung:</strong> {{ status.problems | join("; ") }}
+</p>
+{% elif status.state == "reloading" %}
+<p class="banner warn"><strong>Die Konfiguration wird neu geladen…</strong></p>
+{% else %}
+<p class="banner ok"><strong>Das Gateway läuft.</strong></p>
+{% endif %}
+
+{% if service.stopped or service.running %}
+<div class="buttons service-control">
+  {% if service.stopped %}
+  <form method="post" action="/service/start" class="inline">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button type="submit">Starten</button>
+  </form>
+  {% else %}
+  <form method="post" action="/service/restart" class="inline">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button type="submit" class="secondary">Neu starten</button>
+  </form>
+  <a class="button" href="/service/stop">Stoppen…</a>
+  {% endif %}
+</div>
+{% endif %}
+
+{% if testmode %}
+<p class="banner warn">
+  <strong>Testmodus aktiv:</strong> {{ testmode | join(", ") }} senden keine echten Alarme.
+</p>
+{% endif %}
+
+{% if status.get("reload") and not status.reload.ok %}
+<div class="banner error">
+  <strong>Neuladen der Konfiguration fehlgeschlagen</strong> ({{ status.reload.time | time }}),
+  die vorherige Konfiguration ist weiter aktiv:
+  <ul>{% for error in status.reload.errors %}<li><code>{{ error }}</code></li>{% endfor %}</ul>
+</div>
+{% endif %}
+
+{% if status.get("state") %}
+<section class="card">
+  <h2>Gateway</h2>
+  <dl>
+    <dt>Version</dt><dd>{{ status.version }}</dd>
+    <dt>Gestartet</dt><dd>{{ status.started | time }}</dd>
+    {% if status.config %}
+    <dt>Konfiguration</dt>
+    <dd><code>{{ status.config.path }}</code> (Version {{ status.config.version }}, geladen {{ status.config.loaded | time }})</dd>
+    {% endif %}
+    <dt>Aktualisiert</dt><dd>{{ status.updated | time }}</dd>
+  </dl>
+</section>
+
+<div class="columns">
+  <section class="card">
+    <h2>Erzeuger</h2>
+    <table>
+      <thead><tr><th>Name</th><th>Typ</th></tr></thead>
+      <tbody>
+      {% for producer in status.producers %}
+        <tr><td>{{ producer.name }}</td><td><code>{{ producer.type }}</code></td></tr>
+      {% else %}
+        <tr><td colspan="2" class="muted">Keine</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  <section class="card">
+    <h2>Empfänger</h2>
+    <table>
+      <thead><tr><th>Name</th><th>Typ</th><th>Letzte Zustellung</th></tr></thead>
+      <tbody>
+      {% for consumer in status.consumers %}
+        {% set last = status.last_delivery.get(consumer.name) %}
+        <tr>
+          <td>{{ consumer.name }}{% if consumer.testmode %} <span class="tag warn">Testmodus</span>{% endif %}</td>
+          <td><code>{{ consumer.type }}</code></td>
+          <td>
+            {% if last %}
+              <span class="tag {{ 'ok' if last.ok else 'error' }}">{{ "OK" if last.ok else "Fehler" }}</span>
+              {{ last.time | time }} <span class="muted">{{ last.event }}</span>
+              {% if not last.ok %}<br><small>{{ last.message }}</small>{% endif %}
+            {% else %}
+              <span class="muted">–</span>
+            {% endif %}
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="3" class="muted">Keine</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+</div>
+
+<div class="columns">
+  <section class="card">
+    <h2>Letzte Ereignisse</h2>
+    <table>
+      <thead><tr><th>Zeit</th><th>Erzeuger</th><th>Ereignis</th></tr></thead>
+      <tbody>
+      {% for event in status.events %}
+        <tr><td>{{ event.time | time }}</td><td>{{ event.producer }}</td><td><code>{{ event.event }}</code></td></tr>
+      {% else %}
+        <tr><td colspan="3" class="muted">Seit dem Start keine Ereignisse</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  <section class="card">
+    <h2>Letzte Zustellungen</h2>
+    <table>
+      <thead><tr><th>Zeit</th><th>Empfänger</th><th>Ereignis</th><th>Ergebnis</th></tr></thead>
+      <tbody>
+      {% for delivery in status.deliveries %}
+        <tr>
+          <td>{{ delivery.time | time }}</td>
+          <td>{{ delivery.consumer }}</td>
+          <td><code>{{ delivery.event }}</code></td>
+          <td>
+            <span class="tag {{ 'ok' if delivery.ok else 'error' }}">{{ "OK" if delivery.ok else "Fehler" }}</span>
+            {% if delivery.message %}<small>{{ delivery.message }}</small>{% endif %}
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="4" class="muted">Seit dem Start keine Zustellungen</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+</div>
+{% endif %}

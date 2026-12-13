@@ -34,6 +34,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     weekly test alarm).
   - Configuration documentation (German) in `docs/configuration.md`,
     generated with `make doc`.
+  - New web front-end `firestation-gw-web` (optional extra `web`, replaces
+    the PHP front-end), running as a separate process:
+      - Login with changeable admin password, HTTPS by default with a
+        self-signed certificate (plain HTTP only with `--http`).
+      - Status of the gateway and log, following the newest entries.
+      - Edit producers, consumers, routes and secrets with forms generated
+        from the parameter schemas; backups of the last 10 versions.
+      - View, edit, upload and download the configuration as YAML.
+      - Start, stop and restart the gateway service. Needs a polkit rule,
+        which the installer adds.
+      - Help page with the configuration documentation.
 
 ### Changed
 

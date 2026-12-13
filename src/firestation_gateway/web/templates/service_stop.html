@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Gateway stoppen – Firestation Gateway{% endblock %}
+{% block content %}
+<p><a href="/">← Status</a></p>
+<h1>Gateway stoppen?</h1>
+<div class="banner error">
+  <strong>Solange das Gateway gestoppt ist, werden keine Alarme weitergeleitet.</strong>
+  Es bleibt gestoppt, bis es hier gestartet wird oder das Gerät neu startet.
+</div>
+<p class="help">Zum Übernehmen einer geänderten Konfiguration ist kein Stoppen nötig, das Gateway lädt sie nach dem Speichern selbst neu.</p>
+{% if service.stopped %}
+<p>Das Gateway ist bereits gestoppt.</p>
+{% else %}
+<form method="post" action="/service/stop" class="buttons">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <button type="submit">Gateway stoppen</button>
+  <a href="/">Abbrechen</a>
+</form>
+{% endif %}
+{% endblock %}

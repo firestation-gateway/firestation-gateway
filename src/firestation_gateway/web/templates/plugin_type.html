@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Neuer {{ kind_label }} – Firestation Gateway{% endblock %}
+{% block content %}
+<p><a href="/config">← Konfiguration</a></p>
+<h1>Neuer {{ kind_label }}: Typ wählen</h1>
+<div class="types">
+  {% for name, description in types %}
+  <a class="card type" href="/config/{{ kind }}/new?type={{ name | urlencode }}">
+    <h2><code>{{ name }}</code></h2>
+    <p>{{ description or "Keine Beschreibung" }}</p>
+  </a>
+  {% endfor %}
+</div>
+{% endblock %}

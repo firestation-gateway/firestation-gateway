@@ -33,12 +33,22 @@ dependencies = [
 # project.optional-dependencies for now.
 #
 [project.optional-dependencies]
+# web front-end (firestation-gw-web)
+web = [
+  'fastapi',
+  'uvicorn',
+  'jinja2',
+  'python-multipart',
+  'itsdangerous',
+]
 dev = [
   'pylint',
   'pylint-venv',
   'ruff',
 ]
 tests = [
+  'httpx',
+  'markdown',
   'pytest',
   'pytest-cov',
   'coverage',
@@ -46,6 +56,7 @@ tests = [
 
 [project.scripts]
 firestation-gw = "firestation_gateway:main"
+firestation-gw-web = "firestation_gateway.web.cli:main"
 
 
 # Tool settings

@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Sicherungen – Firestation Gateway{% endblock %}
+{% block content %}
+<p><a href="/config">← Konfiguration</a></p>
+<h1>Sicherungen</h1>
+{% include "_flash.html" %}
+<p class="help">Vor jedem Speichern wird die bisherige Konfiguration gesichert (die letzten 10). Auch das Wiederherstellen wird vorher geprüft und selbst gesichert.</p>
+<section class="card">
+  <table>
+    <thead><tr><th>Zeitpunkt</th><th>Datei</th><th></th></tr></thead>
+    <tbody>
+    {% for backup in backups %}
+      <tr>
+        <td>{{ backup.time.strftime("%d.%m.%Y %H:%M:%S") }}</td>
+        <td><code>{{ backup.name }}</code></td>
+        <td class="actions">
+          <form method="post" action="/config/backups/{{ backup.name }}/restore" class="inline">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <input type="hidden" name="revision" value="{{ revision }}">
+            <button type="submit" class="link">Wiederherstellen</button>
+          </form>
+        </td>
+      </tr>
+    {% else %}
+      <tr><td colspan="3" class="muted">Noch keine Sicherungen</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

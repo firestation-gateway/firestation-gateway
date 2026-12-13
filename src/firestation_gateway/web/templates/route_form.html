@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% from "_fields.html" import errors_box %}
+{% block title %}Route – Firestation Gateway{% endblock %}
+{% block content %}
+<p><a href="/config">← Konfiguration</a></p>
+<h1>{% if index is none %}Neue Route{% else %}Route {{ route.producer }} → {{ route.event }}{% endif %}</h1>
+{{ errors_box(errors) }}
+
+<form method="post" action="/config/routes/{{ 'new' if index is none else index }}" class="card">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="revision" value="{{ revision }}">
+
+  <div class="columns tight">
+    <div class="field">
+      <label for="producer">Erzeuger <span class="req">*</span></label>
+      <select id="producer" name="producer" hx-get="/config/routes/events" hx-target="#event-field" hx-include="this">
+        {% for name in producers %}<option value="{{ name }}" {% if name == producer %}selected{% endif %}>{{ name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="field" id="event-field">
+      {% set selected = route.event %}
+      {% include "_route_events.html" %}
+    </div>
+  </div>
+
+  <div class="field">
+    <label for="description">Beschreibung</label>
+    <input type="text" id="description" name="description" value="{{ route.description or '' }}">
+    <small class="help">Erscheint im Log, z. B. wenn die Route abgeschaltet ist.</small>
+  </div>
+  <div class="field">
+    <label class="check"><input type="checkbox" name="enabled" {% if route.enabled != false %}checked{% endif %}> Route aktiv</label>
+  </div>
+
+  <h2>Aktionen</h2>
+  <p class="help">Werden in dieser Reihenfolge ausgeführt, wenn das Ereignis eintritt.</p>
+  <div id="actions">
+    {% for action in actions %}{% include "_route_action.html" %}{% endfor %}
+  </div>
+  <button type="button" class="secondary" hx-get="/config/routes/action" hx-target="#actions" hx-swap="beforeend">+ Aktion hinzufügen</button>
+
+  <div><button type="submit">Speichern</button></div>
+</form>
+{% endblock %}

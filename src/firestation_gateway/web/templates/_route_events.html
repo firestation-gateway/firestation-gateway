@@ -1,0 +1,8 @@
+<label for="event">Ereignis <span class="req">*</span></label>
+<select id="event" name="event">
+  {% for event, text in events %}
+  <option value="{{ event }}" {% if event == selected %}selected{% endif %}>{{ event }}{% if text %} – {{ text }}{% endif %}</option>
+  {% else %}
+  <option value="">– Erzeuger hat keine Ereignisse –</option>
+  {% endfor %}
+</select>

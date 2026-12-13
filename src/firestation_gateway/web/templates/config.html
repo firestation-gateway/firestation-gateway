@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+{% block title %}Konfiguration – Firestation Gateway{% endblock %}
+{% block content %}
+<h1>Konfiguration</h1>
+<nav class="toolbar" aria-label="Konfiguration">
+  <a class="button" href="/config/yaml">YAML bearbeiten / hochladen</a>
+  <a class="button" href="/config/download">Herunterladen</a>
+  <a class="button" href="/config/backups">Sicherungen</a>
+  <a class="button" href="/secrets">Zugangsdaten</a>
+  <a class="button" href="/help">Hilfe</a>
+</nav>
+{% include "_flash.html" %}
+
+{% if snapshot %}
+{% set raw = snapshot.raw %}
+{% if snapshot.version == 1 %}
+<p class="banner warn">Die Datei hat noch das alte Format (Version 1). Sie wird beim ersten Speichern in Version 2 umgewandelt; Kommentare gehen dabei verloren (die Sicherung behält sie).</p>
+{% endif %}
+{% if plain %}
+<p class="banner warn">Zugangsdaten stehen direkt in der Konfiguration: {{ plain | join(", ") }}. Besser unter <a href="/secrets">Zugangsdaten</a> ablegen und im Empfänger auswählen.</p>
+{% endif %}
+
+<section class="card">
+  <div class="card-head">
+    <h2>Erzeuger</h2>
+    <a class="button" href="/config/producers/new">Neuer Erzeuger</a>
+  </div>
+  <table>
+    <thead><tr><th>Name</th><th>Typ</th><th>Parameter</th><th></th></tr></thead>
+    <tbody>
+    {% for entry in raw.producers %}
+      <tr>
+        <td><a href="/config/producers/{{ loop.index0 }}">{{ entry.name }}</a></td>
+        <td><code>{{ entry.type }}</code></td>
+        <td class="params"><small>{{ show_plugin("producers", entry) }}</small></td>
+        <td class="actions">
+          <form method="post" action="/config/producers/{{ loop.index0 }}/delete" class="inline">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <input type="hidden" name="revision" value="{{ snapshot.revision }}">
+            <button type="submit" class="link danger">Löschen</button>
+          </form>
+        </td>
+      </tr>
+    {% else %}
+      <tr><td colspan="4" class="muted">Keine Erzeuger</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="card">
+  <div class="card-head">
+    <h2>Empfänger</h2>
+    <a class="button" href="/config/consumers/new">Neuer Empfänger</a>
+  </div>
+  <table>
+    <thead><tr><th>Name</th><th>Typ</th><th>Parameter</th><th></th></tr></thead>
+    <tbody>
+    {% for entry in raw.consumers %}
+      <tr>
+        <td><a href="/config/consumers/{{ loop.index0 }}">{{ entry.name }}</a></td>
+        <td><code>{{ entry.type }}</code></td>
+        <td class="params"><small>{{ show_plugin("consumers", entry) }}</small></td>
+        <td class="actions">
+          <form method="post" action="/config/consumers/{{ loop.index0 }}/delete" class="inline">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <input type="hidden" name="revision" value="{{ snapshot.revision }}">
+            <button type="submit" class="link danger">Löschen</button>
+          </form>
+        </td>
+      </tr>
+    {% else %}
+      <tr><td colspan="4" class="muted">Keine Empfänger</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="card">
+  <div class="card-head">
+    <h2>Routen</h2>
+    <a class="button" href="/config/routes/new">Neue Route</a>
+  </div>
+  <table>
+    <thead><tr><th>Ereignis</th><th>Aktionen</th><th>Aktiv</th><th></th></tr></thead>
+    <tbody>
+    {% for route in raw.routes %}
+      <tr {% if route.enabled == false %}class="disabled"{% endif %}>
+        <td>
+          <a href="/config/routes/{{ loop.index0 }}">{{ route.producer }} → <code>{{ route.event }}</code></a>
+          {% if route.description %}<br><small class="muted">{{ route.description }}</small>{% endif %}
+        </td>
+        <td>
+          {% for action in route.actions %}
+            <div>{{ action.consumer }}{% if (action.params or {}).enabled == false %} <span class="tag warn">aus</span>{% endif %}
+              <small class="muted">{{ show_action(raw, action) }}</small></div>
+          {% endfor %}
+        </td>
+        <td>
+          <form method="post" action="/config/routes/{{ loop.index0 }}/toggle" class="inline">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <input type="hidden" name="revision" value="{{ snapshot.revision }}">
+            {% if route.enabled == false %}
+              <button type="submit" class="link" title="Einschalten"><span class="tag warn">aus</span></button>
+            {% else %}
+              <button type="submit" class="link" title="Ausschalten"><span class="tag ok">an</span></button>
+            {% endif %}
+          </form>
+        </td>
+        <td class="actions">
+          <form method="post" action="/config/routes/{{ loop.index0 }}/delete" class="inline">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <input type="hidden" name="revision" value="{{ snapshot.revision }}">
+            <button type="submit" class="link danger">Löschen</button>
+          </form>
+        </td>
+      </tr>
+    {% else %}
+      <tr><td colspan="4" class="muted">Keine Routen</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+{% endif %}
+{% endblock %}

@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Log – Firestation Gateway{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>Log</h1>
+  <p id="log-paused" class="msg warn" hidden>
+    Aktualisierung pausiert. Zum Fortsetzen ganz nach unten scrollen.
+  </p>
+  <div id="log-view" hx-get="/log/fragment" hx-trigger="every 5s, log-resume" hx-swap="innerHTML">
+    {% include "_log.html" %}
+  </div>
+</section>
+<script src="/static/log.js" defer></script>
+{% endblock %}

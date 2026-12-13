@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Anmelden – Firestation Gateway{% endblock %}
+{% block content %}
+<section class="card narrow">
+  <h1>Anmelden</h1>
+  {% if error %}<p class="msg error">{{ error }}</p>{% endif %}
+  <form method="post" action="/login">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label for="password">Passwort</label>
+    <input type="password" id="password" name="password" autocomplete="current-password" required autofocus>
+    <button type="submit">Anmelden</button>
+  </form>
+</section>
+{% endblock %}

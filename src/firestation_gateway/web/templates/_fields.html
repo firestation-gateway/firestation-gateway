@@ -1,0 +1,84 @@
+{# Form fields generated from a parameter schema (see web/forms.py) #}
+
+{% macro label(field) -%}
+<label for="{{ field.input_name }}"><code>{{ field.name.rsplit(".", 1)[-1] }}</code>{% if field.required %} <span class="req" title="Pflichtfeld">*</span>{% endif %}</label>
+{%- endmacro %}
+
+{% macro help(field) -%}
+{% if field.help %}<small class="help">{{ field.help }}</small>{% endif %}
+{% if field.error %}<small class="field-error">{{ field.error }}</small>{% endif %}
+{%- endmacro %}
+
+{% macro placeholder(field) -%}
+{% if field.default is not none and field.default != "" %}placeholder="Standard: {{ field.default }}"{% endif %}
+{%- endmacro %}
+
+{% macro render_field(field, secret_names) %}
+{% if field.kind == "group" %}
+<fieldset class="group">
+  <legend><code>{{ field.name }}</code></legend>
+  {{ help(field) }}
+  {% for child in field.children %}{{ render_field(child, secret_names) }}{% endfor %}
+</fieldset>
+{% else %}
+<div class="field{% if field.error %} has-error{% endif %}">
+  {% if field.kind == "bool" %}
+    {% set checked = field.value if field.value is not none else (field.default or false) %}
+    <label class="check">
+      <input type="checkbox" id="{{ field.input_name }}" name="{{ field.input_name }}" {% if checked %}checked{% endif %}>
+      <code>{{ field.name.rsplit(".", 1)[-1] }}</code>
+    </label>
+  {% else %}
+    {{ label(field) }}
+    {% if field.kind == "select" %}
+      {% set current = field.value if field.value is not none else field.default %}
+      <select id="{{ field.input_name }}" name="{{ field.input_name }}">
+        {% if not field.required and field.default is none %}<option value="">–</option>{% endif %}
+        {% for option in field.options %}
+          <option value="{{ option }}" {% if option == current %}selected{% endif %}>{{ option }}</option>
+        {% endfor %}
+      </select>
+    {% elif field.kind == "secret" %}
+      <select id="{{ field.input_name }}" name="{{ field.input_name }}">
+        {% if not field.required %}<option value="">– kein –</option>{% endif %}
+        {% if field.value == "__keep__" %}
+          <option value="__keep__" selected>direkt in der Datei eingetragener Wert (unverändert)</option>
+        {% elif field.value and field.value not in secret_names %}
+          <option value="{{ field.value }}" selected>{{ field.value }} (fehlt in den Zugangsdaten!)</option>
+        {% elif not field.value and field.required %}
+          <option value="" selected disabled>– bitte wählen –</option>
+        {% endif %}
+        {% for name in secret_names %}
+          <option value="{{ name }}" {% if name == field.value %}selected{% endif %}>{{ name }}</option>
+        {% endfor %}
+      </select>
+      <small class="help">Zugangsdaten werden unter <a href="/secrets">Zugangsdaten</a> angelegt.</small>
+    {% elif field.kind == "yaml" %}
+      <textarea id="{{ field.input_name }}" name="{{ field.input_name }}" rows="4" spellcheck="false">{{ field.value or "" }}</textarea>
+    {% elif field.kind in ("integer", "number") %}
+      <input type="number" id="{{ field.input_name }}" name="{{ field.input_name }}"
+             value="{{ field.value if field.value is not none else '' }}"
+             step="{{ 1 if field.kind == 'integer' else 'any' }}"
+             {% if field.minimum is not none %}min="{{ field.minimum }}"{% endif %}
+             {% if field.maximum is not none %}max="{{ field.maximum }}"{% endif %}
+             {% if field.required %}required{% endif %} {{ placeholder(field) }}>
+    {% else %}
+      <input type="text" id="{{ field.input_name }}" name="{{ field.input_name }}"
+             value="{{ field.value if field.value is not none else '' }}"
+             {% if field.kind == "digits" %}inputmode="numeric" pattern="[0-9]*"{% endif %}
+             {% if field.required %}required{% endif %} {{ placeholder(field) }}>
+    {% endif %}
+  {% endif %}
+  {{ help(field) }}
+</div>
+{% endif %}
+{% endmacro %}
+
+{% macro errors_box(errors) %}
+{% if errors %}
+<div class="msg error">
+  <strong>Nicht gespeichert:</strong>
+  <ul>{% for error in errors %}<li><code>{{ error }}</code></li>{% endfor %}</ul>
+</div>
+{% endif %}
+{% endmacro %}

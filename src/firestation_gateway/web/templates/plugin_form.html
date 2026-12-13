@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% from "_fields.html" import render_field, errors_box %}
+{% block title %}{{ kind_label }} – Firestation Gateway{% endblock %}
+{% block content %}
+<p><a href="/config">← Konfiguration</a></p>
+<h1>{% if index is none %}Neuer {{ kind_label }}{% else %}{{ kind_label }} {{ name }}{% endif %}</h1>
+{{ errors_box(errors) }}
+
+<form method="post" action="/config/{{ kind }}/{{ 'new' if index is none else index }}" class="card">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="revision" value="{{ revision }}">
+  <input type="hidden" name="type" value="{{ type_name }}">
+
+  <p class="type-info"><code>{{ type_name }}</code>{% if type_description %} – {{ type_description }}{% endif %}</p>
+
+  <div class="field{% if name_error %} has-error{% endif %}">
+    <label for="name">Name <span class="req" title="Pflichtfeld">*</span></label>
+    <input type="text" id="name" name="name" value="{{ name }}" required pattern="[\w\-]+">
+    <small class="help">Eindeutiger Name, wird in den Routen und im Log verwendet.{% if index is not none %} Beim Umbenennen werden die Routen angepasst.{% endif %}</small>
+    {% if name_error %}<small class="field-error">{{ name_error }}</small>{% endif %}
+  </div>
+
+  {% if events %}
+  <div class="field">
+    <span class="label">Ereignisse</span>
+    <ul class="events">{% for event, text in events %}<li><code>{{ event }}</code>{% if text %} – {{ text }}{% endif %}</li>{% endfor %}</ul>
+  </div>
+  {% endif %}
+
+  <h2>Parameter</h2>
+  {% for field in fields %}{{ render_field(field, secret_names) }}{% else %}<p class="muted">Keine Parameter.</p>{% endfor %}
+
+  <button type="submit">Speichern</button>
+</form>
+{% endblock %}

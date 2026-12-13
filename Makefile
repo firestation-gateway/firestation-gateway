@@ -51,7 +51,7 @@ venv: $(VENV_NAME)/bin/activate
 
 $(VENV_NAME)/bin/activate: pyproject.toml
 	test -d $(VENV_NAME) || python3 -m venv $(VENV_NAME)
-	$(PIP) install -e .[tests,dev]
+	$(PIP) install -e .[web,tests,dev]
 	touch $(@)
 
 distclean: clean

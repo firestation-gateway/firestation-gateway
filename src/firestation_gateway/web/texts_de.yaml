@@ -1,5 +1,6 @@
-# German texts for the generated configuration documentation
-# (docs/configuration.md). Generate with: make doc
+# German texts of the parameters, used by the web front-end (labels,
+# help texts) and the generated documentation docs/configuration.md
+# (generate with: make doc).
 #
 # Every type, event and parameter of the built-in plugins needs a text,
 # otherwise the test tests/test_config_doc.py fails.
