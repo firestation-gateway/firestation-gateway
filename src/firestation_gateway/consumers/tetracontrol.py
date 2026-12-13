@@ -7,6 +7,7 @@ from firestation_gateway import tetracontrol
 from firestation_gateway.plugin import (
     ActionParams,
     Consumer,
+    DeliveryError,
     DigitString,
     Event,
     RetryableError,
@@ -106,6 +107,6 @@ class Tetracontrol(Consumer):
                 r = self.retry(temporary_errors(self.tetracontrol.sds), sds)
                 LOGGER.info(r.text)
             except RetryableError as e:
-                LOGGER.error("%s: SDS not sent (gave up): %s", self.name, e)
+                raise DeliveryError(f"SDS not sent (gave up): {e}") from e
             except requests.RequestException as e:
-                LOGGER.error("%s: SDS not sent: %s", self.name, e)
+                raise DeliveryError(f"SDS not sent: {e}") from e

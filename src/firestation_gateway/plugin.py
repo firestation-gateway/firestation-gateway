@@ -96,6 +96,14 @@ class RetryableError(Exception):
     """Temporary error, the operation can be retried (see Consumer.retry)."""
 
 
+class DeliveryError(Exception):
+    """An action of a consumer failed (e.g. SDS not sent).
+
+    Raised by Consumer.handle(): the message is logged as error (without
+    traceback) and reported as failed delivery.
+    """
+
+
 class ActionParams(BaseModel):
     """Base class for the per-event parameters of a consumer."""
 
@@ -227,10 +235,13 @@ class Consumer(Plugin):
         self,
         name: str,
         params: Union[PluginParams, dict[str, Any], None] = None,
+        report: Optional[Callable[[str, Event, bool, str], None]] = None,
     ) -> None:
         super().__init__(name, params)
         self.event_queue: queue.Queue = queue.Queue()
         self._busy_since: Optional[float] = None
+        # callback for the result of each action (e.g. the status)
+        self.report = report or (lambda name, event, ok, message: None)
         self.setup()
 
     def health(self) -> Optional[str]:
@@ -263,7 +274,7 @@ class Consumer(Plugin):
             self._busy_since = time.monotonic()
             try:
                 self.handle_event(event, action)
-            except Exception:  # pylint: disable=broad-exception-caught
+            except Exception as e:  # pylint: disable=broad-exception-caught
                 # never let a single event terminate the consumer thread,
                 # otherwise all following events would be lost
                 LOGGER.exception(
@@ -271,6 +282,7 @@ class Consumer(Plugin):
                     self.name,
                     event.name,
                 )
+                self.report(self.name, event, False, f"Error: {e}")
             finally:
                 self._busy_since = None
 
@@ -281,12 +293,22 @@ class Consumer(Plugin):
         self.event_queue.put((None, None))
 
     def handle_event(self, event: Event, action: ActionParams) -> None:
-        """Check whether the action is enabled and pass it to handle()."""
+        """Check whether the action is enabled and pass it to handle().
+
+        Reports the result of the action (see DeliveryError).
+        """
         LOGGER.debug("%s: %s, %s", self.name, event, action)
         if not action.enabled:
             LOGGER.info("%s: Action for '%s' disabled", self.name, event.name)
             return
-        self.handle(event, action)
+        try:
+            self.handle(event, action)
+        except DeliveryError as e:
+            LOGGER.error("%s: %s", self.name, e)
+            self.report(self.name, event, False, str(e))
+            return
+        testmode = getattr(self.params, "testmode", False)
+        self.report(self.name, event, True, "testmode" if testmode else "")
 
     def handle(self, event: Event, action: ActionParams) -> None:
         """Handle a single event. Override in subclasses."""
