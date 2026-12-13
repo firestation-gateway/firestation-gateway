@@ -10,6 +10,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
   - Consumer(connect): Add "properties" to send_operation.
+  - Plugin base classes (`Producer`, `Consumer`, `Event`) and support for
+    external plugins via entry points.
+  - Plugin parameters are described by schemas (`Params`, `Action`).
+
+### Changed
+
+  - Plugin API: the producer event payload is an `Event` instance, consumers
+    implement `handle(event, action)`.
+  - Producer(genius, generic-input): `line` is required.
+
+### Fixed
+
+  - Consumer(connect): The `url` parameter is used.
+  - Producer(generic-input): Bias `disable` is accepted.
+
+### Migration
+
+  - IDs like `dest` (tetracontrol), `ric` and `zipcode` (connect) must be
+    quoted, e.g. `dest: "0123456"`.
 
 ## [1.0.1] - 2026-12-13
 

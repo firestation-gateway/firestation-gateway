@@ -92,7 +92,7 @@ class Connect(Consumer):
                 "ConnectApi: Testmode enabled! No real alarm is sent."
             )
         self.connectapi = connectapi.ConnectApiClient(
-            self.params.token.get_secret_value()
+            self.params.token.get_secret_value(), self.params.url
         )
 
     def handle(self, event: Event, action: "Connect.Action") -> None:
