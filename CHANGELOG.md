@@ -69,6 +69,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Producer(generic-input): Bias `disable` is accepted.
   - Stop cleanly on SIGTERM. Queued events (e.g. an alarm right before a
     restart) are handled before stopping.
+  - GPIO lines are released when the plugins stop. A reload with GPIO
+    plugins (generic-input, genius, generic-output) failed with "Device or
+    resource busy" and the gateway exited.
 
 ### Migration
 

@@ -52,6 +52,12 @@ class GenericOutput(Consumer):
             self.params.default_value,
         )
 
+    def close(self) -> None:
+        # a GPIO line can be opened only once, e.g. again after a reload
+        if self.pin_out is not None:
+            self.pin_out.close()
+            self.pin_out = None
+
     def handle(self, event: Event, action: "GenericOutput.Action") -> None:
         LOGGER.info("%s: %s -> value %s", self.name, event, action.value)
         self.pin_out.write(action.value)

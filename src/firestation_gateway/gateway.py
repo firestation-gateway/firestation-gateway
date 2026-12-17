@@ -33,13 +33,23 @@ class Gateway:
         self, cfg: GatewayConfig, status: Optional[Status] = None
     ) -> None:
         self.status = status or Status(None)
-        self.consumers: list[Consumer] = [
-            spec.create(report=self.status.delivery) for spec in cfg.consumers
-        ]
-        self.router = Router(cfg.routes, {c.name: c for c in self.consumers})
-        self.producers: list[Producer] = [
-            spec.create(publish=self._publish) for spec in cfg.producers
-        ]
+        self.consumers: list[Consumer] = []
+        self.producers: list[Producer] = []
+        try:
+            for spec in cfg.consumers:
+                self.consumers.append(
+                    spec.create(report=self.status.delivery)
+                )
+            self.router = Router(
+                cfg.routes, {c.name: c for c in self.consumers}
+            )
+            for spec in cfg.producers:
+                self.producers.append(spec.create(publish=self._publish))
+        except BaseException:
+            # release what is already open (e.g. GPIO lines), so the old
+            # configuration can be started again
+            self._close()
+            raise
 
     def _publish(self, event: Event) -> None:
         self.status.event(event)
@@ -78,6 +88,15 @@ class Gateway:
         for consumer in self.consumers:
             consumer.stop()
         join(self.consumers)
+        self._close()
+
+    def _close(self) -> None:
+        """Release the resources of all plugins (e.g. GPIO lines)."""
+        for plugin in [*self.producers, *self.consumers]:
+            try:
+                plugin.close()
+            except Exception:  # pylint: disable=broad-exception-caught
+                LOGGER.exception("%s: error on close", plugin.name)
 
     def check_health(self) -> list[str]:
         """Return the problems of all plugins (empty if all are healthy)."""

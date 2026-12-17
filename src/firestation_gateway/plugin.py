@@ -163,6 +163,13 @@ class Plugin(threading.Thread):
         """Stop running thread."""
         self.running = False
 
+    def close(self) -> None:
+        """Release resources opened in setup() (e.g. a GPIO line).
+
+        Called after the thread has stopped, or instead of starting it if
+        the creation of another plugin failed. Override in subclasses.
+        """
+
     def health(self) -> Optional[str]:
         """Return a description of the problem or None if healthy."""
         if not self.is_alive():
