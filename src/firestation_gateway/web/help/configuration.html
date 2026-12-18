@@ -392,7 +392,7 @@ eigener Dienst; fällt sie aus, werden Alarme trotzdem weitergeleitet.</p>
 <td><code>at</code></td>
 <td>Liste</td>
 <td><strong>Pflicht</strong></td>
-<td>Uhrzeiten im Format HH:MM, z. B. <code>["19:00"]</code> oder <code>["07:30", "19:00"]</code>.</td>
+<td>Uhrzeiten im Format HH:MM, jede in Anführungszeichen, z. B. <code>["19:00"]</code> oder <code>["07:30", "19:00"]</code>. Ohne Anführungszeichen liest YAML z. B. <code>19:00</code> als Zahl.</td>
 </tr>
 <tr>
 <td><code>weekdays</code></td>
@@ -680,7 +680,7 @@ eigener Dienst; fällt sie aus, werden Alarme trotzdem weitergeleitet.</p>
 <td><code>dest</code></td>
 <td>Ziffern als Text</td>
 <td><strong>Pflicht</strong></td>
-<td>Ziel-ISSI oder -GSSI (nur Ziffern, in Anführungszeichen).</td>
+<td>Ziel-ISSI oder -GSSI, nur Ziffern (in Anführungszeichen).</td>
 </tr>
 <tr>
 <td><code>text</code></td>

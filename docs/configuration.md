@@ -289,7 +289,7 @@ Meldet zu festen Uhrzeiten das Ereignis `trigger`, z. B. für einen wöchentlich
 
 | Parameter | Typ | Standard | Beschreibung |
 |---|---|---|---|
-| `at` | Liste | **Pflicht** | Uhrzeiten im Format HH:MM, z. B. `["19:00"]` oder `["07:30", "19:00"]`. |
+| `at` | Liste | **Pflicht** | Uhrzeiten im Format HH:MM, jede in Anführungszeichen, z. B. `["19:00"]` oder `["07:30", "19:00"]`. Ohne Anführungszeichen liest YAML z. B. `19:00` als Zahl. |
 | `weekdays` | Liste | `["mo", "di", "mi", "do", "fr", "sa", "so"]` | Wochentage: `mo`, `di`, `mi`, `do`, `fr`, `sa`, `so`. Standard: alle Tage. |
 
 ## Empfänger-Typen
@@ -377,7 +377,7 @@ Sendet eine SDS über einen TETRAcontrol-Server.
 |---|---|---|---|
 | `enabled` | `true` / `false` | `true` | Aktion ist aktiv. Mit `false` wird nur diese Aktion übersprungen. |
 | `type` | `callout` \| `normal` | `normal` | `callout`: Alarmierung (CallOut) mit fortlaufender Vorfallnummer. `normal`: normale SDS. |
-| `dest` | Ziffern als Text | **Pflicht** | Ziel-ISSI oder -GSSI (nur Ziffern, in Anführungszeichen). |
+| `dest` | Ziffern als Text | **Pflicht** | Ziel-ISSI oder -GSSI, nur Ziffern (in Anführungszeichen). |
 | `text` | Text | **Pflicht** | Text der SDS. |
 | `sub` | Text | `""` | Subgruppen, werden dem Text vorangestellt (nur bei `callout`). |
 

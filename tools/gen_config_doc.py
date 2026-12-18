@@ -135,9 +135,13 @@ def _rows(
         if text is None:
             missing.append(f"{context}.{key}")
             text = ""
+        text = text.strip()
+        if prop.get("x-quoted"):
+            # in the form the value is text anyway, see web/forms.py
+            text = f"{text.rstrip('.')} (in Anführungszeichen)."
         rows.append(
             f"| `{key}` | {_type_text(prop)} | "
-            f"{_default_text(name, prop, required)} | {text.strip()} |"
+            f"{_default_text(name, prop, required)} | {text} |"
         )
         if prop.get("type") == "object" and "properties" in prop:
             rows += _rows(prop, texts, missing, context, defs, f"{key}.")

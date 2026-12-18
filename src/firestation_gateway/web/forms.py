@@ -7,6 +7,7 @@ free objects are edited as YAML.
 """
 
 import dataclasses
+import json
 from collections.abc import Mapping
 from typing import Any, Optional
 
@@ -14,6 +15,7 @@ import yaml
 from pydantic import BaseModel, ValidationError
 
 from ..config import SecretRef
+from ..plugin import DIGITS_PATTERN, TIME_OF_DAY_PATTERN
 
 # value of the secret select: keep the value written directly in the file
 KEEP_VALUE = "__keep__"
@@ -35,6 +37,8 @@ class Field:
     options: list[str] = dataclasses.field(default_factory=list)
     minimum: Optional[float] = None
     maximum: Optional[float] = None
+    # must be quoted in the YAML file (identifiers like ISSI, RIC)
+    quoted: bool = False
     # current value as shown in the form
     value: Any = None
     error: str = ""
@@ -66,7 +70,7 @@ def _kind(prop: dict[str, Any]) -> str:
     if type_ in ("integer", "number"):
         return type_
     if type_ == "string":
-        return "digits" if prop.get("pattern") == r"^\d+$" else "text"
+        return "digits" if prop.get("pattern") == DIGITS_PATTERN else "text"
     if type_ == "object" and "properties" in prop:
         return "group"
     return "yaml"
@@ -76,6 +80,13 @@ def _display(kind: str, value: Any) -> Any:
     if value is None:
         return None
     if kind == "yaml":
+        if isinstance(value, list) and all(
+            isinstance(item, (str, int, float, bool)) for item in value
+        ):
+            # one line with all texts quoted, as in the help texts. Block
+            # style quotes only what YAML would misread ('19:00', not
+            # 07:30), which looks arbitrary and invites removing quotes.
+            return json.dumps(value, ensure_ascii=False)
         return yaml.safe_dump(value, allow_unicode=True, sort_keys=False)
     if kind == "secret":
         return value.name if isinstance(value, SecretRef) else KEEP_VALUE
@@ -111,6 +122,7 @@ def build_fields(
             options=list(prop.get("enum", [])),
             minimum=prop.get("minimum"),
             maximum=prop.get("maximum"),
+            quoted=bool(prop.get("x-quoted")),
             value=_display(kind, values.get(key)),
             error=errors.get(name, ""),
         )
@@ -175,9 +187,21 @@ def parse_form(
                 params[key] = yaml.safe_load(text)
             except yaml.YAMLError:
                 errors[field.name] = "Kein gültiges YAML."
+        elif field.quoted:
+            params[key] = _unquote(text)
         else:
             params[key] = text
     return params, errors
+
+
+def _unquote(text: str) -> str:
+    """Remove quotes around a value, copied from the YAML documentation.
+
+    The form input is text anyway, the quotes would become part of it.
+    """
+    if len(text) >= 2 and text[0] == text[-1] and text[0] in "\"'":
+        return text[1:-1].strip()
+    return text
 
 
 def _number(text: str, type_: type) -> Any:
@@ -196,12 +220,19 @@ _MESSAGES = {
     "int_from_float": "Bitte eine Ganzzahl eingeben.",
     "float_parsing": "Bitte eine Zahl eingeben.",
     "bool_parsing": "Bitte ja oder nein wählen.",
-    "string_pattern_mismatch": "Nur Ziffern erlaubt.",
     "literal_error": "Ungültiger Wert.",
     "enum": "Ungültiger Wert.",
     "list_type": "Bitte eine Liste angeben.",
     "dict_type": "Bitte ein Objekt angeben.",
     "string_type": "Bitte einen Text angeben.",
+}
+
+# messages of string_pattern_mismatch per pattern
+_PATTERN_MESSAGES = {
+    DIGITS_PATTERN: "Nur Ziffern erlaubt.",
+    TIME_OF_DAY_PATTERN: (
+        'Uhrzeit im Format HH:MM in Anführungszeichen, z. B. "10:05".'
+    ),
 }
 
 
@@ -212,6 +243,8 @@ def error_message(err: Mapping[str, Any]) -> str:
         return f"Mindestens {ctx.get('ge')}."
     if err["type"] == "less_than_equal":
         return f"Höchstens {ctx.get('le')}."
+    if err["type"] == "string_pattern_mismatch":
+        return _PATTERN_MESSAGES.get(ctx.get("pattern"), "Ungültiges Format.")
     return _MESSAGES.get(err["type"], err["msg"])
 
 
