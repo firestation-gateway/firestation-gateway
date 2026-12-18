@@ -6,7 +6,7 @@ from typing import Literal
 from periphery import GPIO
 from pydantic import Field
 
-from firestation_gateway.plugin import PluginParams, Producer
+from firestation_gateway.plugin import PluginParams, Producer, gpio_resource
 
 LOGGER = logging.getLogger(__name__)
 
@@ -46,6 +46,11 @@ class GenericInput(Producer):
             description="Emit 'alarm' when the input is active longer than "
             "this time in ms (in addition to the debounce time)",
         )
+
+    @classmethod
+    def resources(cls, params: PluginParams) -> tuple[str, ...]:
+        assert isinstance(params, cls.Params)
+        return gpio_resource(params.path, params.line)
 
     def setup(self) -> None:
         self.params: GenericInput.Params

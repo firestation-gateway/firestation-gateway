@@ -80,6 +80,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     `zipcode`) are removed, also the browser accepts them now; the form
     help no longer asks for quotes, only the documentation of the YAML
     file does.
+  - A GPIO line used by two plugins (same `path` and `line`) is a
+    configuration error. The gateway could not open it a second time and
+    did not start ("Device or resource busy"), e.g. after a reboot; the
+    web front-end saved such a configuration. Plugins name such resources
+    in the new class method `resources()`.
   - Consumer(generic-output): The help texts of `default_value` and
     `value` explain the values and that `default_value` is also set after
     each reload.
