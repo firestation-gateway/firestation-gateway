@@ -111,9 +111,17 @@ consumers:
     params:
       line: "Nummer der GPIO-Leitung."
       path: "GPIO-Chip (Gerätedatei)."
-      default_value: "Wert des Ausgangs beim Start."
+      default_value: >-
+        Zustand des Ausgangs nach dem Start des Gateways und nach jedem
+        Neuladen der Konfiguration, bis eine Aktion ihn schaltet: `true`
+        (im Formular angehakt) = eingeschaltet (High, 3,3 V), `false` =
+        ausgeschaltet (Low, 0 V). In der Regel `false`.
     action:
-      value: "Wert, auf den der Ausgang bei diesem Ereignis geschaltet wird."
+      value: >-
+        Zustand, auf den diese Aktion den Ausgang schaltet: `true`
+        (angehakt) = eingeschaltet (High, 3,3 V), `false` = ausgeschaltet
+        (Low, 0 V). Typisch: eine Route schaltet bei `alarm` ein, eine
+        zweite bei `idle` wieder aus.
 
   generic-printout:
     description: >-

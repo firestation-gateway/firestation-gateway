@@ -80,6 +80,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     `zipcode`) are removed, also the browser accepts them now; the form
     help no longer asks for quotes, only the documentation of the YAML
     file does.
+  - Consumer(generic-output): The help texts of `default_value` and
+    `value` explain the values and that `default_value` is also set after
+    each reload.
   - Web front-end: Invalid YAML in a list field is reported as such and
     shown again, instead of "Pflichtfeld." and an empty field.
 
