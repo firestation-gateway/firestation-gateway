@@ -69,6 +69,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Producer(generic-input): Bias `disable` is accepted.
   - Stop cleanly on SIGTERM. Queued events (e.g. an alarm right before a
     restart) are handled before stopping.
+  - GPIO lines are released when the plugins stop. A reload with GPIO
+    plugins (generic-input, genius, generic-output) failed with "Device or
+    resource busy" and the gateway exited.
+  - Web front-end: Lists of texts (e.g. `at` of schedule) are shown as
+    `["07:30", "19:00"]` with all texts quoted, instead of quoting only
+    some of them. Format errors have a matching message instead of always
+    "Nur Ziffern erlaubt.", e.g. for an unquoted time like `10:05`.
+  - Web front-end: Quotes typed around an identifier (`dest`, `ric`,
+    `zipcode`) are removed, also the browser accepts them now; the form
+    help no longer asks for quotes, only the documentation of the YAML
+    file does.
+  - Consumer(generic-output): The help texts of `default_value` and
+    `value` explain the values and that `default_value` is also set after
+    each reload.
+  - Web front-end: Invalid YAML in a list field is reported as such and
+    shown again, instead of "Pflichtfeld." and an empty field.
 
 ### Migration
 

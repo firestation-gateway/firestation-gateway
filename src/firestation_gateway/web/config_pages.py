@@ -300,6 +300,8 @@ def add_config_routes(app: FastAPI, ui: Ui, store: ConfigStore) -> None:
             secret_names=sorted(snapshot.secrets),
         )
 
+    # "type" is the query parameter of the URL (?type=...)
+    # pylint: disable-next=redefined-builtin
     async def new_plugin(request: Request, kind: str, type: str = ""):
         ui.require_login(request)
         snapshot = load(request)
@@ -458,6 +460,8 @@ def add_config_routes(app: FastAPI, ui: Ui, store: ConfigStore) -> None:
     # fixed paths per kind: a path parameter for the kind would also match
     # the paths of the routes ("/config/routes/...")
     def register(kind: str) -> None:
+        # "type" is the query parameter of the URL (?type=...)
+        # pylint: disable-next=redefined-builtin
         async def get_new(request: Request, type: str = ""):
             return await new_plugin(request, kind, type)
 

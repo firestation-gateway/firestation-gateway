@@ -73,6 +73,16 @@ disable=
     fixme,
     # Disable warnings about lambda for now (C3001)
     unnecessary-lambda-assignment,
+    # structure checks, off for 2.0.0: re-enable on develop together with
+    # the refactoring
+    duplicate-code,
+    cyclic-import,
+    too-many-arguments,
+    too-many-positional-arguments,
+    too-many-locals,
+    too-many-branches,
+    too-many-statements,
+    too-many-return-statements,
 
 # Enable the message, report, category or checker with the given id(s). You can
 # either give multiple identifier separated by comma (,) or put this option

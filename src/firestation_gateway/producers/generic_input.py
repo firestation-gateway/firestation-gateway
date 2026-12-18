@@ -83,6 +83,12 @@ class GenericInput(Producer):
             self._read_input(),
         )
 
+    def close(self) -> None:
+        # a GPIO line can be opened only once, e.g. again after a reload
+        if self.pin_in is not None:
+            self.pin_in.close()
+            self.pin_in = None
+
     def _read_input(self):
         if self.pin_in is not None:
             return self.pin_in.read()

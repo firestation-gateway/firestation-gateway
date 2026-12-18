@@ -65,7 +65,8 @@
     {% else %}
       <input type="text" id="{{ field.input_name }}" name="{{ field.input_name }}"
              value="{{ field.value if field.value is not none else '' }}"
-             {% if field.kind == "digits" %}inputmode="numeric" pattern="[0-9]*"{% endif %}
+             {#- quotes allowed, parse_form() removes them (web/forms.py) #}
+             {% if field.kind == "digits" %}inputmode="numeric" pattern="{{ "[0-9]*|\"[0-9]*\"|'[0-9]*'" }}" title="Nur Ziffern erlaubt."{% endif %}
              {% if field.required %}required{% endif %} {{ placeholder(field) }}>
     {% endif %}
   {% endif %}
