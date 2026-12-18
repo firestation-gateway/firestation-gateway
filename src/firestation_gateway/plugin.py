@@ -142,6 +142,8 @@ class Plugin(threading.Thread):
     type: ClassVar[str] = ""
     # parameter schema, override with a subclass of PluginParams
     # (builtins.type: 'type' is shadowed by the class attribute above)
+    # astroid cannot infer builtins.type[...] (valid since Python 3.9)
+    # pylint: disable-next=unsubscriptable-object
     Params: ClassVar[builtins.type[PluginParams]] = PluginParams
 
     def __init__(
@@ -236,6 +238,8 @@ class Consumer(Plugin):
     """
 
     # per-event parameter schema, override with a subclass of ActionParams
+    # astroid cannot infer builtins.type[...] (valid since Python 3.9)
+    # pylint: disable-next=unsubscriptable-object
     Action: ClassVar[builtins.type[ActionParams]] = ActionParams
 
     def __init__(
