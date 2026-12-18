@@ -243,3 +243,16 @@ def test_form_help_of_identifiers_does_not_ask_for_quotes():
     connect = _by_name(_fields(Connect.Action, type_name="connect", part="action"))
     assert "Anführungszeichen" not in connect["ric"].help
     assert "Anführungszeichen" not in connect["address.zipcode"].help
+
+
+def test_invalid_yaml_is_kept_and_reported():
+    # block style and flow style mixed: not YAML
+    text = '["07:30", "19:00"]\n- "09:00"'
+    fields = _fields(Schedule.Params, kind="producers", type_name="schedule")
+    params, errors = forms.parse_form(fields, {"params.at": text})
+    assert errors == {"at": "Kein gültiges YAML."}
+    # the validation does not replace the message with "Pflichtfeld."
+    assert forms.validation_errors(Schedule.Params, params, fields) == {}
+    # the text is shown again unchanged
+    fields = _by_name(_fields(Schedule.Params, params, kind="producers", type_name="schedule"))
+    assert fields["at"].value == text
