@@ -79,6 +79,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Web front-end: Quotes typed around an identifier (`dest`, `ric`,
     `zipcode`) are removed; the form help no longer asks for quotes, only
     the documentation of the YAML file does.
+  - Web front-end: Invalid YAML in a list field is reported as such and
+    shown again, instead of "Pflichtfeld." and an empty field.
 
 ### Migration
 

@@ -21,6 +21,14 @@ from ..plugin import DIGITS_PATTERN, TIME_OF_DAY_PATTERN
 KEEP_VALUE = "__keep__"
 
 
+class InvalidYaml(str):
+    """Text of a YAML field which cannot be parsed.
+
+    Kept in the parameters to show it again with the error; the error of
+    parse_form() prevents saving it.
+    """
+
+
 @dataclasses.dataclass
 class Field:
     """A form field."""
@@ -80,6 +88,8 @@ def _display(kind: str, value: Any) -> Any:
     if value is None:
         return None
     if kind == "yaml":
+        if isinstance(value, InvalidYaml):
+            return str(value)
         if isinstance(value, list) and all(
             isinstance(item, (str, int, float, bool)) for item in value
         ):
@@ -186,6 +196,7 @@ def parse_form(
             try:
                 params[key] = yaml.safe_load(text)
             except yaml.YAMLError:
+                params[key] = InvalidYaml(text)
                 errors[field.name] = "Kein gültiges YAML."
         elif field.quoted:
             params[key] = _unquote(text)
@@ -265,9 +276,13 @@ def validation_errors(
     """Validate parameters with a model, return the errors per field.
 
     Secret references are replaced by the secret values (or a dummy if
-    the secret does not exist, this is reported separately).
+    the secret does not exist, this is reported separately). Invalid YAML
+    is left out, parse_form() already reported it.
     """
     names = field_names(fields)
+    invalid = {
+        key for key, value in params.items() if isinstance(value, InvalidYaml)
+    }
     resolved = {
         key: (
             (secrets or {}).get(value.name, "x")
@@ -275,6 +290,7 @@ def validation_errors(
             else value
         )
         for key, value in params.items()
+        if key not in invalid
     }
     try:
         model.model_validate(resolved)
@@ -291,6 +307,7 @@ def validation_errors(
                 ),
                 "",
             )
-            errors.setdefault(name, error_message(err))
+            if name.split(".", 1)[0] not in invalid:
+                errors.setdefault(name, error_message(err))
         return errors
     return {}
