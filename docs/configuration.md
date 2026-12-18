@@ -253,7 +253,7 @@ Erkennt ein Ereignis an einem GPIO-Eingang, z. B. den Alarmkontakt einer Brandme
 
 | Parameter | Typ | Standard | Beschreibung |
 |---|---|---|---|
-| `line` | Ganzzahl (≥ -1) | **Pflicht** | Nummer der GPIO-Leitung. `-1` simuliert den Eingang: aktiv, solange die Datei `/tmp/firestation_gw_<name>_active` existiert (Name in Kleinbuchstaben). |
+| `line` | Ganzzahl (≥ -1) | **Pflicht** | Nummer der GPIO-Leitung. Eine Leitung kann nur ein Erzeuger oder Empfänger verwenden. `-1` simuliert den Eingang: aktiv, solange die Datei `/tmp/firestation_gw_<name>_active` existiert (Name in Kleinbuchstaben). |
 | `path` | Text | `/dev/gpiochip0` | GPIO-Chip (Gerätedatei). |
 | `bias` | `default` \| `pull_up` \| `pull_down` \| `disable` | `default` | Interner Widerstand der GPIO-Leitung: `pull_up`, `pull_down`, `disable` (keiner) oder `default` (unverändert). |
 | `active_low` | `true` / `false` | `true` | Eingang ist bei Low-Pegel aktiv. |
@@ -274,7 +274,7 @@ Funkhandtaster Genius (Rauchwarnmelder). Wie `generic-input`, erkennt aber zusä
 
 | Parameter | Typ | Standard | Beschreibung |
 |---|---|---|---|
-| `line` | Ganzzahl (≥ -1) | **Pflicht** | Nummer der GPIO-Leitung. `-1` simuliert den Eingang: aktiv, solange die Datei `/tmp/firestation_gw_<name>_active` existiert (Name in Kleinbuchstaben). |
+| `line` | Ganzzahl (≥ -1) | **Pflicht** | Nummer der GPIO-Leitung. Eine Leitung kann nur ein Erzeuger oder Empfänger verwenden. `-1` simuliert den Eingang: aktiv, solange die Datei `/tmp/firestation_gw_<name>_active` existiert (Name in Kleinbuchstaben). |
 | `path` | Text | `/dev/gpiochip0` | GPIO-Chip (Gerätedatei). |
 
 ### `schedule`
@@ -332,7 +332,7 @@ Schaltet einen GPIO-Ausgang, z. B. um den Alarmeingang eines anderen Systems anz
 
 | Parameter | Typ | Standard | Beschreibung |
 |---|---|---|---|
-| `line` | Ganzzahl (≥ 0) | **Pflicht** | Nummer der GPIO-Leitung. |
+| `line` | Ganzzahl (≥ 0) | **Pflicht** | Nummer der GPIO-Leitung. Eine Leitung kann nur ein Erzeuger oder Empfänger verwenden. |
 | `path` | Text | `/dev/gpiochip0` | GPIO-Chip (Gerätedatei). |
 | `default_value` | `true` / `false` | `false` | Zustand des Ausgangs nach dem Start des Gateways und nach jedem Neuladen der Konfiguration, bis eine Aktion ihn schaltet: `true` (im Formular angehakt) = eingeschaltet (High, 3,3 V), `false` = ausgeschaltet (Low, 0 V). In der Regel `false`. |
 

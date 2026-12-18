@@ -122,6 +122,52 @@ def test_duplicate_name(example):
     assert errors == ["producers[2] 'RWM': name is used more than once"]
 
 
+def _gpio_example(example, lines):
+    """Example with GPIO lines: Input1, RWM (producers), Ausgang."""
+    example = copy.deepcopy(example)
+    example["producers"][0]["params"]["line"] = lines[0]
+    example["producers"][1]["params"]["line"] = lines[1]
+    example["consumers"].append(
+        {"name": "Ausgang", "type": "generic-output", "params": {"line": lines[2]}}
+    )
+    return example
+
+
+def test_gpio_line_used_twice(example):
+    # a GPIO line can be opened only once: the gateway would not start
+    # ("Device or resource busy"), e.g. after a reboot. The message names
+    # all users, whichever was edited last.
+    assert _errors(_gpio_example(example, [17, 17, 23])) == [
+        "producers[0] 'Input1'.params: GPIO line 17 of /dev/gpiochip0 is "
+        "used by more than one plugin: producer 'Input1', producer 'RWM'"
+    ]
+    assert _errors(_gpio_example(example, [17, 23, 23])) == [
+        "producers[1] 'RWM'.params: GPIO line 23 of /dev/gpiochip0 is "
+        "used by more than one plugin: producer 'RWM', consumer 'Ausgang'"
+    ]
+    # three users: one message
+    assert _errors(_gpio_example(example, [5, 5, 5])) == [
+        "producers[0] 'Input1'.params: GPIO line 5 of /dev/gpiochip0 is "
+        "used by more than one plugin: producer 'Input1', producer 'RWM', "
+        "consumer 'Ausgang'"
+    ]
+
+
+def test_gpio_line_used_twice_with_another_spelling_of_the_path(example):
+    example = _gpio_example(example, [17, 17, 23])
+    example["producers"][1]["params"]["path"] = "/dev//gpiochip0"
+    assert len(_errors(example)) == 1
+
+
+def test_gpio_lines_which_do_not_conflict(example):
+    # simulated inputs (-1) do not open a line
+    config.validate(_gpio_example(example, [-1, -1, 23]))
+    # same line number of another chip
+    example = _gpio_example(example, [17, 17, 24])
+    example["producers"][1]["params"]["path"] = "/dev/gpiochip1"
+    config.validate(example)
+
+
 def test_all_errors_are_collected(example):
     example["producers"][0]["params"]["line"] = "abc"
     example["routes"][0]["actions"][0]["params"]["dest"] = 0

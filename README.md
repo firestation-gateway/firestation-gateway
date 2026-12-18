@@ -130,7 +130,14 @@ Parameters are described with pydantic models. `Params` holds the
 parameters of a plugin instance (`params` in the configuration),
 `Action` the parameters of an action of a consumer (`params` of an action
 in a route). Plugins do not override `__init__()`, but `setup()`; the
-validated parameters are available as `self.params`:
+validated parameters are available as `self.params`.
+
+A plugin that opens something only one user can have (e.g. a GPIO line)
+releases it in `close()`: a reload stops all plugins and starts them
+again, and the line must be free by then. It also names it in the class
+method `resources()` (e.g. with `gpio_resource()`), so a configuration
+in which two plugins use the same line is rejected instead of failing
+at start with "Device or resource busy":
 
 ```python
 from pydantic import Field
@@ -139,7 +146,7 @@ import requests
 from firestation_gateway.consumers.http import temporary_errors
 from firestation_gateway.plugin import (
     ActionParams, Consumer, DigitString, Event, PluginParams, Producer,
-    RetryParams,
+    RetryParams, gpio_resource,
 )
 
 
@@ -149,9 +156,17 @@ class MyInput(Producer):
 
     class Params(PluginParams):
         line: int = Field(ge=0, description="GPIO line number")
+        path: str = Field(default="/dev/gpiochip0", description="GPIO chip")
+
+    @classmethod
+    def resources(cls, params):
+        return gpio_resource(params.path, params.line)
 
     def setup(self):
-        self.pin = open_gpio(self.params.line)
+        self.pin = open_gpio(self.params.path, self.params.line)
+
+    def close(self):
+        self.pin.close()
 
     def run(self):
         while self.running:

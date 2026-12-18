@@ -269,7 +269,13 @@ def _validate_plugins(
     entries: list[_PluginEntry],
     plugins: registry.Registry,
     names: set[str],
+    resources: dict[str, list[tuple[str, str]]],
 ) -> dict[str, PluginSpec]:
+    """Validate the plugin entries of one kind.
+
+    Adds the resources of each plugin (e.g. GPIO lines, see
+    Plugin.resources()) to 'resources': resource -> [(location, user)].
+    """
     specs = {}
     for i, entry in enumerate(entries):
         prefix = f"{kind}s[{i}] '{entry.name}'"
@@ -289,8 +295,29 @@ def _validate_plugins(
         except ValidationError as e:
             errors.extend(_format_errors(f"{prefix}.params", e))
             continue
+        for resource in cls.resources(params):
+            resources.setdefault(resource, []).append(
+                (f"{prefix}.params", f"{kind} '{entry.name}'")
+            )
         specs[entry.name] = PluginSpec(cls, entry.name, params)
     return specs
+
+
+def _validate_resources(
+    errors: list[str], resources: dict[str, list[tuple[str, str]]]
+) -> None:
+    """Report resources used by more than one plugin.
+
+    The second plugin could not open the resource (e.g. "Device or
+    resource busy" for a GPIO line), the gateway would not start. One
+    message names all users, at the location of the first one.
+    """
+    for resource, users in resources.items():
+        if len(users) > 1:
+            errors.append(
+                f"{users[0][0]}: {resource} is used by more than one "
+                f"plugin: {', '.join(user for _, user in users)}"
+            )
 
 
 def _validate_routes(
@@ -428,12 +455,14 @@ def validate(
         raise ConfigError(_format_errors("config", e)) from e
 
     names: set[str] = set()
+    resources: dict[str, list[tuple[str, str]]] = {}
     producers = _validate_plugins(
-        errors, "producer", cfg.producers, registry.producers, names
+        errors, "producer", cfg.producers, registry.producers, names, resources
     )
     consumers = _validate_plugins(
-        errors, "consumer", cfg.consumers, registry.consumers, names
+        errors, "consumer", cfg.consumers, registry.consumers, names, resources
     )
+    _validate_resources(errors, resources)
     declared = {
         "producer": {entry.name for entry in cfg.producers},
         "consumer": {entry.name for entry in cfg.consumers},
