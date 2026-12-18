@@ -55,3 +55,12 @@ def test_doc_example_is_valid(gen):
     for example in examples:
         raw = yaml.load(example, Loader=config.ConfigLoader)
         config.validate(raw, {"tetracontrol_token": "x"})
+
+
+def test_doc_asks_for_quotes_where_yaml_would_change_the_value(gen):
+    # identifiers are rejected as numbers in the file; in the form they
+    # are text anyway, so the hint is added only to the documentation
+    doc = gen.generate()
+    for row in ("| `dest` |", "| `ric` |", "| `address.zipcode` |"):
+        line = next(line for line in doc.splitlines() if line.startswith(row))
+        assert line.endswith("(in Anführungszeichen). |"), line

@@ -289,7 +289,7 @@ Meldet zu festen Uhrzeiten das Ereignis `trigger`, z. B. für einen wöchentlich
 
 | Parameter | Typ | Standard | Beschreibung |
 |---|---|---|---|
-| `at` | Liste | **Pflicht** | Uhrzeiten im Format HH:MM, z. B. `["19:00"]` oder `["07:30", "19:00"]`. |
+| `at` | Liste | **Pflicht** | Uhrzeiten im Format HH:MM, jede in Anführungszeichen, z. B. `["19:00"]` oder `["07:30", "19:00"]`. Ohne Anführungszeichen liest YAML z. B. `19:00` als Zahl. |
 | `weekdays` | Liste | `["mo", "di", "mi", "do", "fr", "sa", "so"]` | Wochentage: `mo`, `di`, `mi`, `do`, `fr`, `sa`, `so`. Standard: alle Tage. |
 
 ## Empfänger-Typen
@@ -334,14 +334,14 @@ Schaltet einen GPIO-Ausgang, z. B. um den Alarmeingang eines anderen Systems anz
 |---|---|---|---|
 | `line` | Ganzzahl (≥ 0) | **Pflicht** | Nummer der GPIO-Leitung. |
 | `path` | Text | `/dev/gpiochip0` | GPIO-Chip (Gerätedatei). |
-| `default_value` | `true` / `false` | `false` | Wert des Ausgangs beim Start. |
+| `default_value` | `true` / `false` | `false` | Zustand des Ausgangs nach dem Start des Gateways und nach jedem Neuladen der Konfiguration, bis eine Aktion ihn schaltet: `true` (im Formular angehakt) = eingeschaltet (High, 3,3 V), `false` = ausgeschaltet (Low, 0 V). In der Regel `false`. |
 
 **Parameter einer Aktion** (`params` in `actions`):
 
 | Parameter | Typ | Standard | Beschreibung |
 |---|---|---|---|
 | `enabled` | `true` / `false` | `true` | Aktion ist aktiv. Mit `false` wird nur diese Aktion übersprungen. |
-| `value` | `true` / `false` | `false` | Wert, auf den der Ausgang bei diesem Ereignis geschaltet wird. |
+| `value` | `true` / `false` | `false` | Zustand, auf den diese Aktion den Ausgang schaltet: `true` (angehakt) = eingeschaltet (High, 3,3 V), `false` = ausgeschaltet (Low, 0 V). Typisch: eine Route schaltet bei `alarm` ein, eine zweite bei `idle` wieder aus. |
 
 ### `generic-printout`
 
@@ -377,7 +377,7 @@ Sendet eine SDS über einen TETRAcontrol-Server.
 |---|---|---|---|
 | `enabled` | `true` / `false` | `true` | Aktion ist aktiv. Mit `false` wird nur diese Aktion übersprungen. |
 | `type` | `callout` \| `normal` | `normal` | `callout`: Alarmierung (CallOut) mit fortlaufender Vorfallnummer. `normal`: normale SDS. |
-| `dest` | Ziffern als Text | **Pflicht** | Ziel-ISSI oder -GSSI (nur Ziffern, in Anführungszeichen). |
+| `dest` | Ziffern als Text | **Pflicht** | Ziel-ISSI oder -GSSI, nur Ziffern (in Anführungszeichen). |
 | `text` | Text | **Pflicht** | Text der SDS. |
 | `sub` | Text | `""` | Subgruppen, werden dem Text vorangestellt (nur bei `callout`). |
 

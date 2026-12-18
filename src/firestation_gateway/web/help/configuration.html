@@ -392,7 +392,7 @@ eigener Dienst; fällt sie aus, werden Alarme trotzdem weitergeleitet.</p>
 <td><code>at</code></td>
 <td>Liste</td>
 <td><strong>Pflicht</strong></td>
-<td>Uhrzeiten im Format HH:MM, z. B. <code>["19:00"]</code> oder <code>["07:30", "19:00"]</code>.</td>
+<td>Uhrzeiten im Format HH:MM, jede in Anführungszeichen, z. B. <code>["19:00"]</code> oder <code>["07:30", "19:00"]</code>. Ohne Anführungszeichen liest YAML z. B. <code>19:00</code> als Zahl.</td>
 </tr>
 <tr>
 <td><code>weekdays</code></td>
@@ -556,7 +556,7 @@ eigener Dienst; fällt sie aus, werden Alarme trotzdem weitergeleitet.</p>
 <td><code>default_value</code></td>
 <td><code>true</code> / <code>false</code></td>
 <td><code>false</code></td>
-<td>Wert des Ausgangs beim Start.</td>
+<td>Zustand des Ausgangs nach dem Start des Gateways und nach jedem Neuladen der Konfiguration, bis eine Aktion ihn schaltet: <code>true</code> (im Formular angehakt) = eingeschaltet (High, 3,3 V), <code>false</code> = ausgeschaltet (Low, 0 V). In der Regel <code>false</code>.</td>
 </tr>
 </tbody>
 </table>
@@ -581,7 +581,7 @@ eigener Dienst; fällt sie aus, werden Alarme trotzdem weitergeleitet.</p>
 <td><code>value</code></td>
 <td><code>true</code> / <code>false</code></td>
 <td><code>false</code></td>
-<td>Wert, auf den der Ausgang bei diesem Ereignis geschaltet wird.</td>
+<td>Zustand, auf den diese Aktion den Ausgang schaltet: <code>true</code> (angehakt) = eingeschaltet (High, 3,3 V), <code>false</code> = ausgeschaltet (Low, 0 V). Typisch: eine Route schaltet bei <code>alarm</code> ein, eine zweite bei <code>idle</code> wieder aus.</td>
 </tr>
 </tbody>
 </table>
@@ -680,7 +680,7 @@ eigener Dienst; fällt sie aus, werden Alarme trotzdem weitergeleitet.</p>
 <td><code>dest</code></td>
 <td>Ziffern als Text</td>
 <td><strong>Pflicht</strong></td>
-<td>Ziel-ISSI oder -GSSI (nur Ziffern, in Anführungszeichen).</td>
+<td>Ziel-ISSI oder -GSSI, nur Ziffern (in Anführungszeichen).</td>
 </tr>
 <tr>
 <td><code>text</code></td>

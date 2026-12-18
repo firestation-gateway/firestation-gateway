@@ -52,15 +52,28 @@ def _reject_number(value: Any) -> Any:
     return value
 
 
+# JSON schema marker of texts which must be quoted in the YAML file (the
+# documentation says so, the web form removes quotes typed by mistake)
+QUOTED = {"x-quoted": True}
+DIGITS_PATTERN = r"^\d+$"
+TIME_OF_DAY_PATTERN = r"^([01]\d|2[0-3]):[0-5]\d$"
+
 # Text that often looks like a number, e.g. a zip code or RIC. Numbers are
 # rejected, because YAML silently changes values with leading zeros.
-NumberText = Annotated[str, BeforeValidator(_reject_number)]
+NumberText = Annotated[
+    str, Field(json_schema_extra=QUOTED), BeforeValidator(_reject_number)
+]
 # Identifier consisting of digits only, e.g. ISSI or GSSI.
 # (pattern before validator, otherwise the pattern is missing in the
 # JSON schema)
 DigitString = Annotated[
-    str, Field(pattern=r"^\d+$"), BeforeValidator(_reject_number)
+    str,
+    Field(pattern=DIGITS_PATTERN, json_schema_extra=QUOTED),
+    BeforeValidator(_reject_number),
 ]
+# Time of day as text "HH:MM". Unquoted, YAML reads 10:05 as the base 60
+# number 605.
+TimeOfDay = Annotated[str, Field(pattern=TIME_OF_DAY_PATTERN)]
 
 
 class PluginParams(BaseModel):

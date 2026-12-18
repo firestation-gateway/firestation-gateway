@@ -4,11 +4,11 @@ import datetime
 import logging
 import time
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Literal
 
 from pydantic import Field
 
-from firestation_gateway.plugin import PluginParams, Producer
+from firestation_gateway.plugin import PluginParams, Producer, TimeOfDay
 
 LOGGER = logging.getLogger(__name__)
 
@@ -20,7 +20,6 @@ TIMESYNC_DIR = Path("/run/systemd/timesync")
 # German abbreviations, as used in the configuration
 WEEKDAYS = ("mo", "di", "mi", "do", "fr", "sa", "so")
 
-TimeOfDay = Annotated[str, Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")]
 Weekday = Literal["mo", "di", "mi", "do", "fr", "sa", "so"]
 
 

@@ -72,8 +72,9 @@ producers:
       trigger: "Eine der Uhrzeiten ist erreicht (an einem der Wochentage)."
     params:
       at: >-
-        Uhrzeiten im Format HH:MM, z. B. `["19:00"]` oder
-        `["07:30", "19:00"]`.
+        Uhrzeiten im Format HH:MM, jede in Anführungszeichen, z. B.
+        `["19:00"]` oder `["07:30", "19:00"]`. Ohne Anführungszeichen
+        liest YAML z. B. `19:00` als Zahl.
       weekdays: >-
         Wochentage: `mo`, `di`, `mi`, `do`, `fr`, `sa`, `so`.
         Standard: alle Tage.
@@ -89,7 +90,7 @@ consumers:
       testmode: "Einsatz nur ins Log schreiben, nicht senden."
       url: "Adresse der Connect-API."
     action:
-      ric: "RIC des Einsatzes, z. B. `1234567` oder `1234567_12` (in Anführungszeichen)."
+      ric: "RIC des Einsatzes, z. B. `1234567` oder `1234567_12`."
       keyword: "Einsatzstichwort, z. B. `F-RWM`."
       facts: "Sachverhalt."
       source: "Quelle des Einsatzes."
@@ -97,7 +98,7 @@ consumers:
         Einsatzadresse. Ohne Angabe wird der Einsatz ohne Adresse angelegt.
       address.street: "Straße."
       address.housenumber: "Hausnummer."
-      address.zipcode: "Postleitzahl (in Anführungszeichen)."
+      address.zipcode: "Postleitzahl."
       address.city: "Ort. Pflicht, wenn eine Adresse angegeben ist."
       properties: >-
         Zusätzliche Eigenschaften des Einsatzes als Liste,
@@ -110,9 +111,17 @@ consumers:
     params:
       line: "Nummer der GPIO-Leitung."
       path: "GPIO-Chip (Gerätedatei)."
-      default_value: "Wert des Ausgangs beim Start."
+      default_value: >-
+        Zustand des Ausgangs nach dem Start des Gateways und nach jedem
+        Neuladen der Konfiguration, bis eine Aktion ihn schaltet: `true`
+        (im Formular angehakt) = eingeschaltet (High, 3,3 V), `false` =
+        ausgeschaltet (Low, 0 V). In der Regel `false`.
     action:
-      value: "Wert, auf den der Ausgang bei diesem Ereignis geschaltet wird."
+      value: >-
+        Zustand, auf den diese Aktion den Ausgang schaltet: `true`
+        (angehakt) = eingeschaltet (High, 3,3 V), `false` = ausgeschaltet
+        (Low, 0 V). Typisch: eine Route schaltet bei `alarm` ein, eine
+        zweite bei `idle` wieder aus.
 
   generic-printout:
     description: >-
@@ -133,6 +142,6 @@ consumers:
       type: >-
         `callout`: Alarmierung (CallOut) mit fortlaufender Vorfallnummer.
         `normal`: normale SDS.
-      dest: "Ziel-ISSI oder -GSSI (nur Ziffern, in Anführungszeichen)."
+      dest: "Ziel-ISSI oder -GSSI, nur Ziffern."
       text: "Text der SDS."
       sub: "Subgruppen, werden dem Text vorangestellt (nur bei `callout`)."

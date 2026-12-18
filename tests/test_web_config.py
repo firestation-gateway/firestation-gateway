@@ -1,3 +1,4 @@
+import html
 import re
 import shutil
 import stat
@@ -142,6 +143,22 @@ def test_new_producer_with_errors(client, config_file):
     assert response.status_code == 200
     assert "Der Name ist schon vergeben" in response.text
     assert "Pflichtfeld" in response.text
+    assert config_file.read_text(encoding="utf-8") == before
+
+
+
+def test_invalid_yaml_is_shown_again(client, config_file):
+    before = config_file.read_text(encoding="utf-8")
+    response = _post(
+        client,
+        "/config/producers/new",
+        "/config/producers/new?type=schedule",
+        {"type": "schedule", "name": "Probe", "params.at": '["07:30"]\n- "09:00"'},
+    )
+    assert response.status_code == 200
+    assert "Kein gültiges YAML." in response.text
+    assert "field-error\">Pflichtfeld" not in response.text
+    assert "[&#34;07:30&#34;]\n- &#34;09:00&#34;" in response.text
     assert config_file.read_text(encoding="utf-8") == before
 
 
@@ -355,3 +372,19 @@ def test_saved_config_is_valid_and_reloadable(client, config_file):
     _post(client, "/config/routes/0/toggle", "/config", {})
     cfg = config.load(config_file)
     assert cfg.routes[0].enabled is False
+
+
+def test_digits_input_accepts_quotes_in_the_browser(client):
+    # the server removes quotes around identifiers, so the browser check
+    # (HTML pattern) must not reject them; German tooltip instead of the
+    # browser's English message
+    page = client.get("/config/routes/0").text
+    inputs = re.findall(r'<input[^>]*name="actions-[0-9a-f]+\.params\.dest"[^>]*>', page)
+    assert inputs
+    for tag in inputs:
+        pattern = re.search(r'pattern="([^"]*)"', tag).group(1)
+        pattern = html.unescape(pattern)
+        for value in ("1233456", '"1233456"', "'1233456'"):
+            assert re.fullmatch(pattern, value), (pattern, value)
+        assert not re.fullmatch(pattern, "12a")
+        assert 'title="Nur Ziffern erlaubt."' in tag
