@@ -1,3 +1,4 @@
+import html
 import re
 import shutil
 import stat
@@ -372,3 +373,18 @@ def test_saved_config_is_valid_and_reloadable(client, config_file):
     cfg = config.load(config_file)
     assert cfg.routes[0].enabled is False
 
+
+def test_digits_input_accepts_quotes_in_the_browser(client):
+    # the server removes quotes around identifiers, so the browser check
+    # (HTML pattern) must not reject them; German tooltip instead of the
+    # browser's English message
+    page = client.get("/config/routes/0").text
+    inputs = re.findall(r'<input[^>]*name="actions-[0-9a-f]+\.params\.dest"[^>]*>', page)
+    assert inputs
+    for tag in inputs:
+        pattern = re.search(r'pattern="([^"]*)"', tag).group(1)
+        pattern = html.unescape(pattern)
+        for value in ("1233456", '"1233456"', "'1233456'"):
+            assert re.fullmatch(pattern, value), (pattern, value)
+        assert not re.fullmatch(pattern, "12a")
+        assert 'title="Nur Ziffern erlaubt."' in tag
