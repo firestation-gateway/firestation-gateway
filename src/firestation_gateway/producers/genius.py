@@ -5,7 +5,7 @@ from pathlib import Path
 from periphery import GPIO
 from pydantic import Field
 
-from firestation_gateway.plugin import PluginParams, Producer
+from firestation_gateway.plugin import PluginParams, Producer, gpio_resource
 
 LOGGER = logging.getLogger(__name__)
 
@@ -33,6 +33,11 @@ class Genius(Producer):
         path: str = Field(
             default="/dev/gpiochip0", description="GPIO chip device"
         )
+
+    @classmethod
+    def resources(cls, params: PluginParams) -> tuple[str, ...]:
+        assert isinstance(params, cls.Params)
+        return gpio_resource(params.path, params.line)
 
     def setup(self) -> None:
         self.params: Genius.Params

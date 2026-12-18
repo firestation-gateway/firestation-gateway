@@ -8,6 +8,7 @@ from firestation_gateway.plugin import (
     Consumer,
     Event,
     PluginParams,
+    gpio_resource,
 )
 
 LOGGER = logging.getLogger(__name__)
@@ -39,6 +40,11 @@ class GenericOutput(Consumer):
         value: bool = Field(
             default=False, description="Output value on this event"
         )
+
+    @classmethod
+    def resources(cls, params: PluginParams) -> tuple[str, ...]:
+        assert isinstance(params, cls.Params)
+        return gpio_resource(params.path, params.line)
 
     def setup(self) -> None:
         self.params: GenericOutput.Params

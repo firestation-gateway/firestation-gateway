@@ -14,6 +14,7 @@ import builtins
 import dataclasses
 import datetime
 import logging
+import os
 import queue
 import threading
 import time
@@ -144,6 +145,17 @@ class Event:
         return f"{self.producer}_{self.event}"
 
 
+def gpio_resource(path: str, line: int) -> tuple[str, ...]:
+    """Resource of a GPIO line for Plugin.resources() (none if simulated).
+
+    The path is normalized ("/dev//gpiochip0" is "/dev/gpiochip0"),
+    without accessing the file system.
+    """
+    if line < 0:
+        return ()
+    return (f"GPIO line {line} of {os.path.normpath(path)}",)
+
+
 class Plugin(threading.Thread):
     """Common base of producers and consumers.
 
@@ -170,6 +182,18 @@ class Plugin(threading.Thread):
             params = self.Params.model_validate(params or {})
         self.params = params
         self.running = True
+
+    @classmethod
+    def resources(cls, params: PluginParams) -> tuple[str, ...]:
+        """Resources only one plugin can use, e.g. a GPIO line.
+
+        The configuration is invalid if two plugins name the same
+        resource: the second one could not open it and the gateway would
+        not start. Override in subclasses, e.g. with gpio_resource(). The
+        texts appear in error messages.
+        """
+        del params
+        return ()
 
     def setup(self) -> None:
         """Initialize the plugin. Override in subclasses."""

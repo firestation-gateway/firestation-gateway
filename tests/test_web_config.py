@@ -162,6 +162,30 @@ def test_invalid_yaml_is_shown_again(client, config_file):
     assert config_file.read_text(encoding="utf-8") == before
 
 
+
+def test_gpio_line_used_twice_is_not_saved(client, config_file):
+    response = _post(
+        client,
+        "/config/producers/new",
+        "/config/producers/new?type=genius",
+        {"type": "genius", "name": "RWM2", "params.line": "23"},
+    )
+    assert response.status_code == 303
+    before = config_file.read_text(encoding="utf-8")
+    response = _post(
+        client,
+        "/config/consumers/new",
+        "/config/consumers/new?type=generic-output",
+        {"type": "generic-output", "name": "Ausgang", "params.line": "23"},
+    )
+    assert response.status_code == 200
+    assert (
+        "GPIO line 23 of /dev/gpiochip0 is used by more than one plugin: "
+        "producer &#39;RWM2&#39;, consumer &#39;Ausgang&#39;"
+    ) in response.text
+    assert config_file.read_text(encoding="utf-8") == before
+
+
 def test_rename_consumer_updates_routes(client, config_file):
     response = _post(
         client,

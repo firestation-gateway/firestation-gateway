@@ -32,8 +32,9 @@ producers:
         Eingang ist wieder inaktiv (nach mindestens `time_debounce` aktiv).
     params:
       line: >-
-        Nummer der GPIO-Leitung. `-1` simuliert den Eingang: aktiv, solange
-        die Datei `/tmp/firestation_gw_<name>_active` existiert (Name in
+        Nummer der GPIO-Leitung. Eine Leitung kann nur ein Erzeuger oder
+        Empfänger verwenden. `-1` simuliert den Eingang: aktiv, solange die
+        Datei `/tmp/firestation_gw_<name>_active` existiert (Name in
         Kleinbuchstaben).
       path: "GPIO-Chip (Gerätedatei)."
       bias: >-
@@ -56,8 +57,9 @@ producers:
       idle: "Signal wieder inaktiv (nach Selbsttest oder Alarm)."
     params:
       line: >-
-        Nummer der GPIO-Leitung. `-1` simuliert den Eingang: aktiv, solange
-        die Datei `/tmp/firestation_gw_<name>_active` existiert (Name in
+        Nummer der GPIO-Leitung. Eine Leitung kann nur ein Erzeuger oder
+        Empfänger verwenden. `-1` simuliert den Eingang: aktiv, solange die
+        Datei `/tmp/firestation_gw_<name>_active` existiert (Name in
         Kleinbuchstaben).
       path: "GPIO-Chip (Gerätedatei)."
 
@@ -109,7 +111,9 @@ consumers:
       Schaltet einen GPIO-Ausgang, z. B. um den Alarmeingang eines anderen
       Systems anzusteuern.
     params:
-      line: "Nummer der GPIO-Leitung."
+      line: >-
+        Nummer der GPIO-Leitung. Eine Leitung kann nur ein Erzeuger oder
+        Empfänger verwenden.
       path: "GPIO-Chip (Gerätedatei)."
       default_value: >-
         Zustand des Ausgangs nach dem Start des Gateways und nach jedem
